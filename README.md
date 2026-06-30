@@ -4,12 +4,12 @@ A smart travel expense splitting app built with Angular and Firebase.
 
 ## Features
 
-- 🔐 Google Authentication
-- ✈️ Create and join trips with share codes
-- 💸 Track and split expenses equally
-- 📊 See who owes whom in real time
-- 🌙 Multiple themes support (DaisyUI)
-- 📱 Fully responsive — mobile & desktop
+- Google Authentication
+- Create and join trips with share codes
+- Track and split expenses equally
+- See who owes whom in real time
+- Multiple themes support (DaisyUI)
+- Fully responsive — mobile & desktop
 
 ## Tech Stack
 
