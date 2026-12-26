@@ -57,6 +57,7 @@ import {
 } from '../../utils/expense-split';
 import {calculateCategoryTotals, isMemberPaidInExpense} from '../../utils/settlement-calculator';
 import {ShareSummaryService} from '../../services/share-summary-service';
+import {DemoTripService} from '../../services/demo-trip-service';
 
 interface TransactionSplitMemberEntry {
   user: AppUser;
@@ -159,6 +160,7 @@ export class TripDashboard implements OnInit {
   authService = inject(AuthService);
   expenseService = inject(ExpenseService);
   shareSummaryService = inject(ShareSummaryService);
+  demoTripService = inject(DemoTripService);
   route = inject(ActivatedRoute);
   routeLink = inject(Router);
   private destroyRef = inject(DestroyRef);
@@ -545,6 +547,9 @@ export class TripDashboard implements OnInit {
         if (!trip) return;
         this.tripDetails.set(trip);
         this.tripService.ensureInviteDoc(trip);
+        if (trip.isDemo && !trip.demoPlannerSeeded) {
+          this.demoTripService.ensureDemoPlannerData(trip, this.currentUser());
+        }
 
         const memberKey = (trip.members ?? []).slice().sort().join(',');
         if (memberKey !== this.lastLoadedMemberKey) {
