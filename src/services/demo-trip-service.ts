@@ -64,6 +64,7 @@ export class DemoTripService {
       members: [me],
       isDemo: true,
       demoMembers: DEMO_MEMBERS,
+      budget: 30000,
       createdAt: now,
     };
 
@@ -205,6 +206,70 @@ export class DemoTripService {
     batch.set(tripRef, tripData);
     for (const exp of sampleExpenses) {
       batch.set(doc(expensesRef), exp);
+    }
+
+    // Seed sample Group Notes
+    const notesRef = collection(this.fireStore, `trips/${tripRef.id}/notes`);
+    const sampleNotes = [
+      {
+        tripId: tripRef.id,
+        title: 'Villa Check-in & Wi-Fi',
+        content: 'Check-in at 2 PM (Anjuna Lane 4). Gate PIN: 4829.\nWi-Fi: GoaVilla_5G / sunset2026',
+        pinned: true,
+        color: 'info',
+        createdBy: aarav,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      },
+      {
+        tripId: tripRef.id,
+        title: 'Scooter Return Reminder',
+        content: 'Return all 4 scooters near Calangute circle before 6 PM Sunday with full tank.',
+        pinned: false,
+        color: 'warning',
+        createdBy: priya,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      },
+    ];
+    for (const note of sampleNotes) {
+      batch.set(doc(notesRef), note);
+    }
+
+    // Seed sample Packing Checklist
+    const packingRef = collection(this.fireStore, `trips/${tripRef.id}/packingItems`);
+    const samplePacking = [
+      {label: 'Sunscreen SPF 50+', category: 'toiletries', packed: true, assignedTo: priya, quantity: 2},
+      {label: 'Driving licence (scooters)', category: 'documents', packed: true, assignedTo: me, quantity: 1},
+      {label: 'First aid kit & basic meds', category: 'essentials', packed: false, assignedTo: aarav, quantity: 1},
+      {label: 'Portable speaker & charger', category: 'electronics', packed: true, assignedTo: kabir, quantity: 1},
+      {label: 'Beach towels', category: 'essentials', packed: false, assignedTo: null, quantity: 4},
+      {label: 'Swimwear & flip-flops', category: 'clothes', packed: false, assignedTo: me, quantity: 1},
+    ];
+    for (const item of samplePacking) {
+      batch.set(doc(packingRef), {
+        tripId: tripRef.id,
+        ...item,
+        createdBy: me,
+        createdAt: now.toISOString(),
+      });
+    }
+
+    // Seed sample Itinerary
+    const itineraryRef = collection(this.fireStore, `trips/${tripRef.id}/itinerary`);
+    const sampleItinerary = [
+      {day: 1, time: '14:00', title: 'Check in at Beachfront Villa', location: 'Anjuna Beach, Goa', notes: 'Collect keys from caretaker', estimatedCost: null},
+      {day: 1, time: '19:30', title: 'Sunset Dinner at Curlies', location: 'Anjuna Beach Shack, Goa', notes: 'Table reserved under Aarav', estimatedCost: 3500},
+      {day: 2, time: '10:00', title: 'Parasailing & Water Sports', location: 'Calangute Beach, Goa', notes: 'Carry extra pair of clothes', estimatedCost: 4800},
+      {day: 2, time: '16:30', title: 'Chapora Fort Sunset', location: 'Chapora Fort, Goa', notes: 'Great view before heading back', estimatedCost: 500},
+    ];
+    for (const stop of sampleItinerary) {
+      batch.set(doc(itineraryRef), {
+        tripId: tripRef.id,
+        ...stop,
+        createdBy: me,
+        createdAt: now.toISOString(),
+      });
     }
 
     await batch.commit();

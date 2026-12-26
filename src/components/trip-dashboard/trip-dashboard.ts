@@ -11,7 +11,9 @@ import {
   ArrowLeft,
   ArrowUpDown,
   Calendar,
+  CalendarDays,
   Check,
+  CheckSquare,
   Copy,
   Filter,
   History,
@@ -24,6 +26,7 @@ import {
   SortAsc,
   SortDesc,
   Sparkles,
+  StickyNote,
   Trash,
   UserPlus,
   Users,
@@ -35,8 +38,13 @@ import {takeUntilDestroyed, toObservable} from '@angular/core/rxjs-interop';
 import {filter, Subscription, take} from 'rxjs';
 import {TripSettlements} from '../trip-settlements/trip-settlements';
 import {TripActivityLog} from '../trip-activity-log/trip-activity-log';
+import {TripBudgetMeter} from '../trip-budget-meter/trip-budget-meter';
+import {TripItinerary} from '../trip-planner/trip-itinerary/trip-itinerary';
+import {TripPackingList} from '../trip-planner/trip-packing-list/trip-packing-list';
+import {TripNotes} from '../trip-planner/trip-notes/trip-notes';
 import {TripInviteModal} from '../shared/trip-invite-modal/trip-invite-modal';
 import {UpiPayment} from '../upi-payment/upi-payment';
+import {ItineraryItem} from '../../models/trip-planner';
 import {EXPENSE_CATEGORIES, getCategoryMeta} from '../../constants/expense-categories';
 import {
   computeSplits,
@@ -65,6 +73,10 @@ interface TransactionSplitMemberEntry {
   imports: [
     TripSettlements,
     TripActivityLog,
+    TripBudgetMeter,
+    TripItinerary,
+    TripPackingList,
+    TripNotes,
     TripInviteModal,
     DatePipe,
     FormsModule,
@@ -122,8 +134,9 @@ export class TripDashboard implements OnInit {
   shareCopied = signal(false);
   showInviteModal = signal(false);
 
-  // View tab: My Expenses | All Expenses | Activity Log
-  activeView = signal<'mine' | 'all' | 'log'>('mine');
+  // View tab: My Expenses | All Expenses | Activity Log | Planner
+  activeView = signal<'mine' | 'all' | 'log' | 'planner'>('mine');
+  activePlannerTab = signal<'itinerary' | 'packing' | 'notes'>('itinerary');
 
   // Demo deletion state
   isDeletingDemo = signal(false);
@@ -213,6 +226,9 @@ export class TripDashboard implements OnInit {
   protected readonly Copy = Copy;
   protected readonly Check = Check;
   protected readonly History = History;
+  protected readonly CalendarDays = CalendarDays;
+  protected readonly CheckSquare = CheckSquare;
+  protected readonly StickyNote = StickyNote;
   protected readonly Sparkles = Sparkles;
   protected readonly Trash = Trash;
   protected readonly UserPlus = UserPlus;
@@ -264,6 +280,22 @@ export class TripDashboard implements OnInit {
     this.isEditMode.set(false);
     this.editingExpenseId.set(null);
     this.resetExpenseForm();
+    const modal = document.getElementById('create_expense_modal') as HTMLDialogElement;
+    modal?.showModal();
+  }
+
+  onLogItineraryExpense(item: ItineraryItem) {
+    this.isEditMode.set(false);
+    this.editingExpenseId.set(null);
+    this.resetExpenseForm();
+    const est = item.estimatedCost && item.estimatedCost > 0 ? item.estimatedCost : 0;
+    this.expenseForm.patchValue({
+      title: item.title,
+      amount: est,
+      category: 'activities',
+      notes: item.location ? `${item.location}${item.notes ? ' — ' + item.notes : ''}` : (item.notes || ''),
+    });
+    this.formAmount.set(est);
     const modal = document.getElementById('create_expense_modal') as HTMLDialogElement;
     modal?.showModal();
   }

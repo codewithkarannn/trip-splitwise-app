@@ -1,0 +1,154 @@
+<div class="space-y-5">
+
+  <!-- Progress card -->
+  <div class="bg-base-100 border border-base-200 rounded-box p-4 space-y-2">
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="font-semibold text-sm flex items-center gap-2">
+        <lucide-icon [img]="CheckSquare" class="w-4 h-4 text-primary"></lucide-icon>
+        Packing Checklist
+      </h2>
+      <span class="text-xs font-medium opacity-70">
+        {{ packedCount() }} / {{ items().length }} packed ({{ progressPercent() }}%)
+      </span>
+    </div>
+    <progress class="progress progress-primary w-full h-2" [value]="progressPercent()" max="100"></progress>
+  </div>
+
+  <!-- Quick add form -->
+  <form (ngSubmit)="addItem()" class="bg-base-100 border border-base-200 rounded-box p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+    <input
+      type="text"
+      name="packingLabel"
+      [ngModel]="newLabel()"
+      (ngModelChange)="newLabel.set($event)"
+      placeholder="Add item (e.g. Sunscreen, Power bank)..."
+      class="input input-bordered input-sm sm:col-span-4 w-full"
+    />
+    <select
+      name="packingCat"
+      [ngModel]="newCategory()"
+      (ngModelChange)="newCategory.set($event)"
+      class="select select-bordered select-sm sm:col-span-3 w-full"
+    >
+      @for (cat of categories; track cat.id) {
+        <option [value]="cat.id">{{ cat.emoji }} {{ cat.label }}</option>
+      }
+    </select>
+    <select
+      name="packingAssignee"
+      [ngModel]="newAssignee()"
+      (ngModelChange)="newAssignee.set($event)"
+      class="select select-bordered select-sm sm:col-span-3 w-full"
+    >
+      <option value="">Unassigned</option>
+      @for (user of users(); track user.uid) {
+        <option [value]="user.uid">
+          {{ user.uid === currentUser().uid ? 'You' : user.name }}
+        </option>
+      }
+    </select>
+    <button
+      type="submit"
+      [disabled]="!newLabel().trim() || isAdding()"
+      class="btn btn-primary btn-sm sm:col-span-2 gap-1"
+    >
+      <lucide-icon [img]="Plus" class="w-4 h-4"></lucide-icon>
+      Add
+    </button>
+  </form>
+
+  <!-- Filter pills -->
+  @if (items().length > 0) {
+    <div class="flex flex-wrap gap-1.5">
+      @for (opt of [
+        {label: 'All', value: 'all'},
+        {label: 'Unpacked', value: 'unpacked'},
+        {label: 'Packed', value: 'packed'},
+        {label: 'Assigned to me', value: 'mine'}
+      ]; track opt.value) {
+        <button
+          type="button"
+          (click)="filter.set($any(opt.value))"
+          [class.btn-primary]="filter() === opt.value"
+          [class.btn-ghost]="filter() !== opt.value"
+          class="btn btn-xs rounded-full border border-base-300"
+        >
+          {{ opt.label }}
+        </button>
+      }
+    </div>
+  }
+
+  <!-- Starter packs -->
+  @if (!loading() && items().length === 0) {
+    <div class="bg-base-100 border border-base-200 rounded-box p-8 text-center space-y-3">
+      <lucide-icon [img]="Sparkles" class="w-8 h-8 mx-auto text-primary/60"></lucide-icon>
+      <p class="font-medium text-sm">Start fast with a packing template</p>
+      <div class="flex flex-wrap justify-center gap-2">
+        @for (pack of starterPacks; track pack.id) {
+          <button
+            type="button"
+            (click)="addStarterPack(pack.id)"
+            [disabled]="isAdding()"
+            class="btn btn-outline btn-xs gap-1"
+          >
+            <span>{{ pack.emoji }}</span>
+            + {{ pack.label }}
+          </button>
+        }
+      </div>
+    </div>
+  } @else if (loading()) {
+    <div class="py-12 text-center">
+      <span class="loading loading-spinner loading-md text-primary"></span>
+    </div>
+  } @else if (filteredGroups().length === 0) {
+    <div class="bg-base-100 border border-base-200 rounded-box p-8 text-center text-sm opacity-60">
+      No items match this filter.
+    </div>
+  } @else {
+    <div class="grid gap-4 md:grid-cols-2">
+      @for (group of filteredGroups(); track group.meta.id) {
+        <div class="bg-base-100 border border-base-200 rounded-box p-3.5 space-y-2">
+          <h3 class="text-xs font-semibold uppercase tracking-wide opacity-60 flex items-center gap-1.5">
+            <span>{{ group.meta.emoji }}</span>
+            {{ group.meta.label }}
+          </h3>
+
+          <div class="divide-y divide-base-200">
+            @for (item of group.items; track item.id) {
+              <div class="flex items-center justify-between gap-2 py-2">
+                <label class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
+                  <input
+                    type="checkbox"
+                    [checked]="item.packed"
+                    (change)="togglePacked(item)"
+                    class="checkbox checkbox-xs checkbox-primary"
+                  />
+                  <span class="text-sm truncate" [class.line-through]="item.packed" [class.opacity-50]="item.packed">
+                    {{ item.label }}
+                  </span>
+                  @if (item.quantity && item.quantity > 1) {
+                    <span class="badge badge-ghost badge-xs">×{{ item.quantity }}</span>
+                  }
+                </label>
+
+                <div class="flex items-center gap-1.5 flex-shrink-0">
+                  @if (item.assignedTo) {
+                    <span class="badge badge-info badge-soft badge-xs">
+                      {{ getAssigneeLabel(item.assignedTo) }}
+                    </span>
+                  }
+                  <button (click)="deleteItem(item)" class="btn btn-ghost btn-xs btn-circle text-error" title="Remove">
+                    <lucide-icon [img]="Trash" class="w-3 h-3"></lucide-icon>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+</div>

@@ -10,4 +10,5 @@ export interface Trip {
   createdAt: any;
   isDemo?: boolean;
   demoMembers?: AppUser[];
+  budget?: number | null;
 }

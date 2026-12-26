@@ -124,6 +124,10 @@ export function buildWhatsAppTripSummary(input: WhatsAppSummaryInput): string {
   metaParts.push(`👥 ${memberCount} ${memberCount === 1 ? 'member' : 'members'}`);
   lines.push(metaParts.join(' | '));
   lines.push(`💰 Total Spend: ${formatInr(totalSpend)} (${expenses.length} ${expenses.length === 1 ? 'expense' : 'expenses'})`);
+  if (trip.budget && trip.budget > 0) {
+    const pct = Math.round((totalSpend / trip.budget) * 100);
+    lines.push(`🎯 Budget: ${formatInr(totalSpend)} / ${formatInr(trip.budget)} (${pct}% used)`);
+  }
 
   if (includeCategories) {
     const categories = calculateCategoryTotals(expenses);

@@ -112,6 +112,18 @@ service cloud.firestore {
             || isTripOwner(tripId)
           );
       }
+
+      match /notes/{noteId} {
+        allow read, create, update, delete: if isTripMember(tripId);
+      }
+
+      match /packingItems/{itemId} {
+        allow read, create, update, delete: if isTripMember(tripId);
+      }
+
+      match /itinerary/{itemId} {
+        allow read, create, update, delete: if isTripMember(tripId);
+      }
     }
 
     // Explicit default deny for any other collection (e.g. unused 'test')

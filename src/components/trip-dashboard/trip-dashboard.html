@@ -123,6 +123,15 @@
 
     </div>
 
+    <!-- TRIP BUDGET METER -->
+    @if (tripDetails().id) {
+      <app-trip-budget-meter
+        [trip]="tripDetails()"
+        [expenses]="allTripExpenses()"
+        [memberCount]="connectedUserDetails().length || tripDetails().members?.length || 1"
+      />
+    }
+
     <!-- CATEGORY BREAKDOWN CHIPS -->
     @if (categoryTotals().length > 0) {
       <div class="flex items-center gap-2 overflow-x-auto pb-2 mb-6">
@@ -174,6 +183,15 @@
         <lucide-icon [img]="History" class="w-3.5 h-3.5"></lucide-icon>
         Activity Log
       </button>
+      <button
+        type="button"
+        (click)="activeView.set('planner')"
+        [class.tab-active]="activeView() === 'planner'"
+        class="tab tab-sm gap-1.5 whitespace-nowrap"
+      >
+        <lucide-icon [img]="CalendarDays" class="w-3.5 h-3.5"></lucide-icon>
+        Planner
+      </button>
     </div>
 
     @if (activeView() === 'log') {
@@ -183,6 +201,64 @@
         [currentUser]="currentUser()"
         (inspectExpense)="openTransactionSplit($event)"
       />
+    } @else if (activeView() === 'planner') {
+      <div class="space-y-5">
+        <!-- Planner Sub-tabs -->
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            (click)="activePlannerTab.set('itinerary')"
+            [class.btn-primary]="activePlannerTab() === 'itinerary'"
+            [class.btn-ghost]="activePlannerTab() !== 'itinerary'"
+            class="btn btn-xs gap-1.5 rounded-full border border-base-300"
+          >
+            <lucide-icon [img]="CalendarDays" class="w-3.5 h-3.5"></lucide-icon>
+            Itinerary
+          </button>
+          <button
+            type="button"
+            (click)="activePlannerTab.set('packing')"
+            [class.btn-primary]="activePlannerTab() === 'packing'"
+            [class.btn-ghost]="activePlannerTab() !== 'packing'"
+            class="btn btn-xs gap-1.5 rounded-full border border-base-300"
+          >
+            <lucide-icon [img]="CheckSquare" class="w-3.5 h-3.5"></lucide-icon>
+            Packing
+          </button>
+          <button
+            type="button"
+            (click)="activePlannerTab.set('notes')"
+            [class.btn-primary]="activePlannerTab() === 'notes'"
+            [class.btn-ghost]="activePlannerTab() !== 'notes'"
+            class="btn btn-xs gap-1.5 rounded-full border border-base-300"
+          >
+            <lucide-icon [img]="StickyNote" class="w-3.5 h-3.5"></lucide-icon>
+            Notes
+          </button>
+        </div>
+
+        @if (tripDetails().id) {
+          @if (activePlannerTab() === 'itinerary') {
+            <app-trip-itinerary
+              [trip]="tripDetails()"
+              [currentUser]="currentUser()"
+              (logExpense)="onLogItineraryExpense($event)"
+            />
+          } @else if (activePlannerTab() === 'packing') {
+            <app-trip-packing-list
+              [tripId]="tripDetails().id!"
+              [users]="connectedUserDetails()"
+              [currentUser]="currentUser()"
+            />
+          } @else {
+            <app-trip-notes
+              [tripId]="tripDetails().id!"
+              [users]="connectedUserDetails()"
+              [currentUser]="currentUser()"
+            />
+          }
+        }
+      </div>
     } @else {
 
     <!-- FILTERS AND SORTING -->

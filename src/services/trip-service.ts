@@ -99,6 +99,11 @@ export class TripService {
     return updateDoc(tripDoc, {name});
   }
 
+  updateTripBudget(id: string, budget: number | null) {
+    const tripDoc = doc(this.fireStore, `trips/${id}`);
+    return updateDoc(tripDoc, {budget: budget && budget > 0 ? budget : null});
+  }
+
   /**
    * Resolves a trip via the exact-key lookup doc `/tripInvites/{shareCode}` so
    * member-scoped Firestore rules never have to expose trip list queries.
@@ -175,21 +180,24 @@ export class TripService {
       // Fall back to direct delete attempt below
     }
 
-    // Remove expenses subcollection docs first so no orphans remain
-    try {
-      const expensesSnap = await getDocs(collection(this.fireStore, `trips/${id}/expenses`));
-      if (!expensesSnap.empty) {
-        const docs = expensesSnap.docs;
-        for (let i = 0; i < docs.length; i += 400) {
-          const batch = writeBatch(this.fireStore);
-          for (const d of docs.slice(i, i + 400)) {
-            batch.delete(d.ref);
+    // Remove subcollections so no orphan documents remain
+    const subcollections = ['expenses', 'notes', 'packingItems', 'itinerary'];
+    for (const sub of subcollections) {
+      try {
+        const snap = await getDocs(collection(this.fireStore, `trips/${id}/${sub}`));
+        if (!snap.empty) {
+          const docs = snap.docs;
+          for (let i = 0; i < docs.length; i += 400) {
+            const batch = writeBatch(this.fireStore);
+            for (const d of docs.slice(i, i + 400)) {
+              batch.delete(d.ref);
+            }
+            await batch.commit();
           }
-          await batch.commit();
         }
+      } catch (error) {
+        console.warn(`Could not clean up trip ${sub} before deleting trip:`, error);
       }
-    } catch (error) {
-      console.warn('Could not clean up trip expenses before deleting trip:', error);
     }
 
     // Remove invite lookup doc for non-demo trips

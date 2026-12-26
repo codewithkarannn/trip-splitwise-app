@@ -1,0 +1,157 @@
+@let b = status();
+
+@if (!b.hasBudget) {
+  <div class="bg-base-100 border border-dashed border-base-300 rounded-box px-4 py-3 mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5 text-sm opacity-75">
+      <lucide-icon [img]="Target" class="w-4 h-4 text-primary flex-shrink-0"></lucide-icon>
+      <span>Set a group trip budget to track spending and per-person target.</span>
+    </div>
+    <button (click)="openModal()" class="btn btn-outline btn-primary btn-xs gap-1.5">
+      <lucide-icon [img]="Target" class="w-3.5 h-3.5"></lucide-icon>
+      Set Budget
+    </button>
+  </div>
+} @else {
+  <div class="bg-base-100 border border-base-200 shadow rounded-box p-4 mb-6 space-y-2.5">
+    <div class="flex items-center justify-between gap-3 flex-wrap">
+      <div class="flex items-center gap-2">
+        <lucide-icon [img]="Target" class="w-4 h-4 text-primary"></lucide-icon>
+        <span class="text-sm font-semibold">Trip Budget</span>
+
+        @if (b.status === 'over') {
+          <span class="badge badge-error badge-soft badge-xs gap-1 font-medium">
+            <lucide-icon [img]="AlertTriangle" class="w-3 h-3"></lucide-icon>
+            Over budget
+          </span>
+        } @else if (b.status === 'warning') {
+          <span class="badge badge-warning badge-soft badge-xs gap-1 font-medium">
+            <lucide-icon [img]="AlertTriangle" class="w-3 h-3"></lucide-icon>
+            Near limit
+          </span>
+        } @else {
+          <span class="badge badge-success badge-soft badge-xs gap-1 font-medium">
+            <lucide-icon [img]="CheckCircle2" class="w-3 h-3"></lucide-icon>
+            On track
+          </span>
+        }
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="text-sm">
+          <span class="font-bold">₹{{ b.spent | number:'1.0-0' }}</span>
+          <span class="opacity-50"> / ₹{{ b.budget | number:'1.0-0' }}</span>
+        </div>
+        <button (click)="openModal()" class="btn btn-ghost btn-xs btn-circle" title="Edit budget">
+          <lucide-icon [img]="Pencil" class="w-3.5 h-3.5"></lucide-icon>
+        </button>
+      </div>
+    </div>
+
+    <progress
+      class="progress w-full h-2.5"
+      [class.progress-success]="b.status === 'ok'"
+      [class.progress-warning]="b.status === 'warning'"
+      [class.progress-error]="b.status === 'over'"
+      [value]="b.percent"
+      max="100"
+    ></progress>
+
+    <div class="flex items-center justify-between gap-3 text-xs flex-wrap opacity-75">
+      <div>
+        @if (b.status === 'over') {
+          <span class="text-error font-medium">
+            ₹{{ (-b.remaining) | number:'1.0-0' }} over budget ({{ b.rawPercent }}% used)
+          </span>
+        } @else {
+          <span>
+            <span class="font-medium">₹{{ b.remaining | number:'1.0-0' }}</span> remaining
+            ({{ b.rawPercent }}% used)
+          </span>
+        }
+      </div>
+
+      <div>
+        Per person: <span class="font-medium">₹{{ b.perPersonSpent | number:'1.0-0' }}</span>
+        <span class="opacity-70"> / ₹{{ b.perPersonBudget | number:'1.0-0' }}</span>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- SET / EDIT BUDGET MODAL -->
+@if (showModal()) {
+  <dialog class="modal modal-open">
+    <div class="modal-box max-w-sm">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-semibold text-lg flex items-center gap-2">
+          <lucide-icon [img]="Target" class="w-5 h-5 text-primary"></lucide-icon>
+          {{ b.hasBudget ? 'Edit Trip Budget' : 'Set Trip Budget' }}
+        </h3>
+        <button (click)="closeModal()" class="btn btn-ghost btn-sm btn-circle">
+          <lucide-icon [img]="X" class="w-4 h-4"></lucide-icon>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div class="space-y-1.5">
+          <label class="text-xs font-medium opacity-70">Total group budget (₹)</label>
+          <input
+            type="number"
+            min="1"
+            [ngModel]="draftBudget()"
+            (ngModelChange)="draftBudget.set($event); error.set(null)"
+            placeholder="e.g. 25000"
+            class="input input-bordered w-full"
+          />
+          @if (+draftBudget() > 0 && memberCount() > 0) {
+            <p class="text-[11px] opacity-60">
+              ≈ ₹{{ (+draftBudget() / memberCount()) | number:'1.0-0' }} per person
+              ({{ memberCount() }} {{ memberCount() === 1 ? 'member' : 'members' }})
+            </p>
+          }
+        </div>
+
+        <div class="flex flex-wrap gap-1.5">
+          @for (preset of presets; track preset) {
+            <button
+              type="button"
+              (click)="applyPreset(preset)"
+              class="btn btn-xs btn-outline rounded-full"
+            >
+              ₹{{ preset / 1000 }}k
+            </button>
+          }
+        </div>
+
+        @if (error()) {
+          <p class="text-xs text-error">{{ error() }}</p>
+        }
+      </div>
+
+      <div class="modal-action flex-wrap gap-2">
+        @if (b.hasBudget) {
+          <button
+            (click)="clearBudget()"
+            [disabled]="isSaving()"
+            class="btn btn-ghost btn-sm text-error gap-1 mr-auto"
+          >
+            <lucide-icon [img]="Trash" class="w-3.5 h-3.5"></lucide-icon>
+            Remove
+          </button>
+        }
+        <button (click)="closeModal()" class="btn btn-ghost btn-sm">Cancel</button>
+        <button
+          (click)="saveBudget()"
+          [disabled]="isSaving()"
+          class="btn btn-primary btn-sm gap-1.5"
+        >
+          @if (isSaving()) {
+            <span class="loading loading-spinner loading-xs"></span>
+          }
+          Save
+        </button>
+      </div>
+    </div>
+    <div (click)="closeModal()" class="modal-backdrop"></div>
+  </dialog>
+}

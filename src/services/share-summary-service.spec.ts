@@ -136,4 +136,13 @@ describe('share-summary-service', () => {
 
     expect(customInvite).toBe('Pack your bags! 🏖️\n\n🔑 Join Code: *GOA123*');
   });
+
+  it('includes trip budget line when budget is configured', () => {
+    const text = buildWhatsAppTripSummary({
+      trip: {...trip, budget: 10000},
+      expenses,
+      users,
+    });
+    expect(text).toContain('🎯 Budget: ₹4,000 / ₹10,000 (40% used)');
+  });
 });
