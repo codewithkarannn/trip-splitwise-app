@@ -1,9 +1,32 @@
 <div class="min-h-screen bg-base-200 py-8 px-4">
   <div class="max-w-6xl mx-auto">
 
-  
+    <!-- DEMO BANNER -->
+    @if (tripDetails().isDemo) {
+      <div class="alert bg-info/10 border border-info/25 text-base-content mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 text-sm">
+          <lucide-icon [img]="Sparkles" class="w-4 h-4 text-info flex-shrink-0"></lucide-icon>
+          <span>
+            <span class="font-semibold">Sample Demo Trip</span> — explore custom splits, categories, desktop UPI QR codes, and WhatsApp share.
+          </span>
+        </div>
+        <button
+          (click)="deleteDemoTrip()"
+          [disabled]="isDeletingDemo()"
+          class="btn btn-xs btn-error btn-outline gap-1.5"
+        >
+          @if (isDeletingDemo()) {
+            <span class="loading loading-spinner loading-xs"></span>
+          } @else {
+            <lucide-icon [img]="Trash" class="w-3 h-3"></lucide-icon>
+          }
+          Delete Demo Trip
+        </button>
+      </div>
+    }
+
     <!-- HEADER -->
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-6 mb-10">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-6 mb-8">
 
       <div class="space-y-2">
 
@@ -14,12 +37,16 @@
           <lucide-icon [img]="ArrowLeft" class="w-4 h-4"></lucide-icon>
           Back to Trips
         </button>
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 flex-wrap">
           <lucide-icon [img]="Receipt" class="w-5 h-5 text-primary"></lucide-icon>
 
           <h1 class="text-2xl font-semibold tracking-tight">
             {{ tripDetails().name }}
           </h1>
+
+          @if (tripDetails().isDemo) {
+            <span class="badge badge-info badge-sm font-semibold">DEMO</span>
+          }
         </div>
 
         <div class="flex items-center gap-5 text-sm opacity-70 flex-wrap">
@@ -29,34 +56,56 @@
             onclick="members_modal.showModal()"
           >
             <lucide-icon [img]="Users" class="w-4 h-4"></lucide-icon>
-            {{ tripDetails().members?.length }} members
+            {{ connectedUserDetails().length || tripDetails().members?.length || 0 }} members
           </button>
 
           <div class="flex items-center gap-1">
             <lucide-icon [img]="Calendar" class="w-4 h-4"></lucide-icon>
-            {{ tripDetails().tripDate | date:'mediumDate' }}
+            {{ parseDateValue(tripDetails().tripDate) | date:'mediumDate' }}
           </div>
 
         </div>
 
-        <div class="text-xs opacity-50">
-          Share Code: {{ tripDetails().shareCode }}
-        </div>
+        @if (!tripDetails().isDemo && tripDetails().shareCode) {
+          <div class="flex items-center gap-2 text-xs opacity-70 flex-wrap">
+            <span>Share Code: <span class="font-mono font-medium">{{ tripDetails().shareCode }}</span></span>
+            <button
+              (click)="showInviteModal.set(true)"
+              class="btn btn-xs btn-ghost text-primary gap-1"
+              title="Send invite message"
+            >
+              <lucide-icon [img]="UserPlus" class="w-3.5 h-3.5"></lucide-icon>
+              Invite
+            </button>
+          </div>
+        }
 
       </div>
 
-      <button
-        class="btn btn-primary btn-sm gap-2"
-        onclick="create_expense_modal.showModal()"
-      >
-        <lucide-icon [img]="Plus" class="w-4 h-4"></lucide-icon>
-        Add Expense
-      </button>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button
+          (click)="openShareModal()"
+          class="btn btn-outline btn-sm gap-2"
+          title="Share summary on WhatsApp"
+        >
+          <lucide-icon [img]="Share2" class="w-4 h-4"></lucide-icon>
+          <span class="sm:hidden">Share</span>
+          <span class="hidden sm:inline">Share Summary</span>
+        </button>
+
+        <button
+          (click)="openAddExpenseModal()"
+          class="btn btn-primary btn-sm gap-2"
+        >
+          <lucide-icon [img]="Plus" class="w-4 h-4"></lucide-icon>
+          Add Expense
+        </button>
+      </div>
 
     </div>
-    <!-- STATS -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-10">
 
+    <!-- STATS -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
 
       <div class="stat bg-base-100 shadow rounded-box">
         <div class="stat-title text-xs">Your Total Trip Expense</div>
@@ -74,7 +123,69 @@
 
     </div>
 
-    <!-- FILTERS AND SORTING-->
+    <!-- CATEGORY BREAKDOWN CHIPS -->
+    @if (categoryTotals().length > 0) {
+      <div class="flex items-center gap-2 overflow-x-auto pb-2 mb-6">
+        <span class="text-xs opacity-50 font-medium flex-shrink-0 mr-1">Spend:</span>
+        @for (item of categoryTotals(); track item.category) {
+          @let meta = getCategoryMeta(item.category);
+          <button
+            (click)="filterCategory.set(filterCategory() === item.category ? '' : item.category)"
+            [class.ring-2]="filterCategory() === item.category"
+            [class.ring-primary]="filterCategory() === item.category"
+            class="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-full bg-base-100 border border-base-300 shadow-xs hover:border-primary/50 transition flex-shrink-0 cursor-pointer"
+          >
+            <span>{{ meta.emoji }}</span>
+            <span class="font-medium">{{ meta.shortLabel }}</span>
+            <span class="opacity-60">₹{{ item.total | number:'1.0-0' }} ({{ item.percent }}%)</span>
+          </button>
+        }
+      </div>
+    }
+
+    <!-- VIEW TABS: My Expenses | All Expenses | Activity Log -->
+    <div class="tabs tabs-boxed bg-base-100 border border-base-200 p-1 mb-6 w-fit max-w-full overflow-x-auto flex-nowrap">
+      <button
+        type="button"
+        (click)="activeView.set('mine')"
+        [class.tab-active]="activeView() === 'mine'"
+        class="tab tab-sm gap-1.5 whitespace-nowrap"
+      >
+        <lucide-icon [img]="Receipt" class="w-3.5 h-3.5"></lucide-icon>
+        My Expenses
+        <span class="badge badge-xs badge-ghost">{{ tripExpenses().length }}</span>
+      </button>
+      <button
+        type="button"
+        (click)="activeView.set('all')"
+        [class.tab-active]="activeView() === 'all'"
+        class="tab tab-sm gap-1.5 whitespace-nowrap"
+      >
+        <lucide-icon [img]="Users" class="w-3.5 h-3.5"></lucide-icon>
+        All Expenses
+        <span class="badge badge-xs badge-ghost">{{ allTripExpenses().length }}</span>
+      </button>
+      <button
+        type="button"
+        (click)="activeView.set('log')"
+        [class.tab-active]="activeView() === 'log'"
+        class="tab tab-sm gap-1.5 whitespace-nowrap"
+      >
+        <lucide-icon [img]="History" class="w-3.5 h-3.5"></lucide-icon>
+        Activity Log
+      </button>
+    </div>
+
+    @if (activeView() === 'log') {
+      <app-trip-activity-log
+        [expenses]="allTripExpenses()"
+        [users]="connectedUserDetails()"
+        [currentUser]="currentUser()"
+        (inspectExpense)="openTransactionSplit($event)"
+      />
+    } @else {
+
+    <!-- FILTERS AND SORTING -->
     <div class="mb-6 space-y-3">
 
       <!-- Row 1: Search + Sort + Filter Toggle -->
@@ -131,6 +242,21 @@
       @if (showFilters()) {
         <div
           class="bg-base-100 border border-base-200 rounded-box p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+
+          <!-- Category -->
+          <div class="space-y-1">
+            <label class="text-xs font-medium opacity-60">Category</label>
+            <select
+              (change)="filterCategory.set($any($event.target).value)"
+              [value]="filterCategory()"
+              class="select select-bordered select-sm w-full"
+            >
+              <option value="">All categories</option>
+              @for (cat of categories; track cat.id) {
+                <option [value]="cat.id">{{ cat.emoji }} {{ cat.label }}</option>
+              }
+            </select>
+          </div>
 
           <!-- Date Range -->
           <div class="space-y-1">
@@ -230,8 +356,9 @@
               }
             </div>
           </div>
+
           <!-- Clear Filters -->
-          <div class="sm:col-span-2 lg:col-span-2 flex items-end">
+          <div class="sm:col-span-2 lg:col-span-4 flex items-end justify-end">
             <button
               (click)="clearFilters()"
               [disabled]="!hasActiveFilters()"
@@ -246,14 +373,38 @@
       }
 
     </div>
+
     <!-- EXPENSE GRID -->
     <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
 
       @for (expense of filteredExpenses(); track expense.id) {
-        <!--EXPENSE CARD-->
+        @let catMeta = getCategoryMeta(expense.category);
+        @let participants = getPositiveParticipants(expense);
+
+        <!-- EXPENSE CARD -->
         <div
           class="card bg-base-100 border border-base-200 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
           <div class="card-body p-4 gap-0">
+
+            <!-- Category + Split badges -->
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <span
+                [class]="'inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border ' + catMeta.badgeClass"
+              >
+                <lucide-icon [img]="catMeta.icon" class="w-3 h-3"></lucide-icon>
+                {{ catMeta.shortLabel }}
+              </span>
+
+              @if (expense.splitType && expense.splitType !== 'equal') {
+                <span class="badge badge-ghost badge-xs font-medium">
+                  {{ getSplitTypeLabel(expense.splitType) }}
+                </span>
+              } @else if (activeView() === 'all' && !isUserInvolvedInExpense(expense)) {
+                <span class="badge badge-ghost badge-xs opacity-60">
+                  Not included
+                </span>
+              }
+            </div>
 
             <!-- TOP: title + amount -->
             <div class="flex items-start justify-between gap-3 mb-4">
@@ -269,9 +420,13 @@
                 <p class="text-[18px] font-medium leading-tight">
                   ₹ {{ getUserShare(expense) | number:'1.0-0' }}
                 </p>
-                @if (!isPersonalExpense(expense.members)) {
+                @if (!isPersonalExpense(expense)) {
                   <p class="text-[11px] text-base-content/40 mt-0.5">
-                    your share of ₹ {{ expense.amount | number:'1.0-0' }}
+                    @if (getUserShare(expense) === 0) {
+                      paid of ₹ {{ expense.amount | number:'1.0-0' }}
+                    } @else {
+                      your share of ₹ {{ expense.amount | number:'1.0-0' }}
+                    }
                   </p>
                 }
               </div>
@@ -304,15 +459,16 @@
               }
 
               <!-- Right side: Personal badge OR avatars -->
-              @if (isPersonalExpense(expense.members)) {
+              @if (isPersonalExpense(expense)) {
                 <span class="text-[11px] font-medium text-base-content/50 bg-base-200
                      border border-base-300 px-2.5 py-1 rounded-md">
                   Personal
                 </span>
               } @else {
                 <div (click)="openTransactionSplit(expense)"
-                     class="flex items-center cursor-pointer">
-                  @for (memberId of getSplitExpenseSortedMembers(expense.members).slice(0, 4);
+                     class="flex items-center cursor-pointer"
+                     title="View split breakdown">
+                  @for (memberId of getSplitExpenseSortedMembers(participants).slice(0, 4);
                     track memberId; let i = $index) {
                     @if (getUser(memberId); as user) {
                       <div
@@ -335,10 +491,10 @@
                       </div>
                     }
                   }
-                  @if (expense.members.length > 4) {
+                  @if (participants.length > 4) {
                     <div class="w-6 h-6 rounded-full bg-base-300 border-2 border-base-100
                         flex items-center justify-center text-[10px] font-medium -ml-1.5">
-                      +{{ expense.members.length - 4 }}
+                      +{{ participants.length - 4 }}
                     </div>
                   }
                 </div>
@@ -386,19 +542,17 @@
 
               <div class="flex items-center gap-2">
 
-                @if (expense.paidBy != currentUser()?.uid && !hasUserPaid(expense)) {
+                @if (expense.paidBy !== currentUser()?.uid && !hasUserPaid(expense)) {
                   <button (click)="openUpiPayment(expense)" class="btn btn-xs btn-primary rounded-md">
                     Pay now
                   </button>
-
-
                 }
-                @if (expense.paidBy === currentUser()?.uid) {
+                @if (canModifyExpense(expense)) {
                   <button (click)="openEditDialog(expense)"
                           class="btn btn-xs btn-ghost text-base-content/60 rounded-md">
                     Edit
                   </button>
-                  <button (click)="openDeleteDialog(expense.id!, expense.paidBy)"
+                  <button (click)="openDeleteDialog(expense)"
                           class="btn btn-xs btn-ghost text-error rounded-md">
                     Delete
                   </button>
@@ -412,7 +566,7 @@
         </div>
       }
 
-      <!-- INITAIL STATE -->
+      <!-- INITIAL STATE -->
       @if (tripExpenses().length === 0 && !searchQuery()) {
 
         <div class="col-span-full text-center py-20 opacity-60">
@@ -434,23 +588,24 @@
 
       }
 
-      @if (filteredExpenses().length === 0 && searchQuery()) {
+      @if (filteredExpenses().length === 0 && (searchQuery() || hasActiveFilters()) && (activeView() === 'all' ? allTripExpenses().length : tripExpenses().length) > 0) {
         <div class="col-span-full text-center py-20 opacity-60">
           <lucide-icon [img]="Search" class="w-14 h-14 mx-auto mb-4 text-base-content/40"></lucide-icon>
           <p class="text-lg font-medium">No results found</p>
-          <p class="text-sm">Try searching with a different keyword</p>
+          <p class="text-sm">Try adjusting your search or filters</p>
         </div>
       }
     </div>
+    }
   </div>
 </div>
 
-<!--ADD NEW EXPENSE MODAL-->
+<!-- ADD / EDIT EXPENSE MODAL -->
 <dialog class="modal" id="create_expense_modal">
 
-  <div class="modal-box w-full max-w-xl">
+  <div class="modal-box w-full max-w-xl max-h-[90vh] overflow-y-auto">
 
-    <h3 class="font-semibold text-lg mb-6 flex items-center gap-2">
+    <h3 class="font-semibold text-lg mb-5 flex items-center gap-2">
       <lucide-icon [img]="isEditMode() ? Pencil : Plus" class="w-5 h-5 text-primary"></lucide-icon>
       {{ isEditMode() ? 'Edit Expense' : 'Add Expense' }}
     </h3>
@@ -481,50 +636,83 @@
           }
         </div>
 
-        <!-- Amount -->
-        <div class="space-y-1">
-          <input
-            [class.input-error]="expenseForm.get('amount')?.invalid && expenseForm.get('amount')?.touched"
-            class="input input-bordered w-full"
-            formControlName="amount"
-            placeholder="Amount"
-            type="number"
-          />
-          @if (expenseForm.get('amount')?.touched && expenseForm.get('amount')?.hasError('required')) {
-            <p class="text-error text-xs flex items-center gap-1">
-              <lucide-icon [img]="AlertCircle" class="w-3 h-3"></lucide-icon>
-              Amount is required
-            </p>
-          }
-          @if (expenseForm.get('amount')?.touched && expenseForm.get('amount')?.hasError('min')) {
-            <p class="text-error text-xs flex items-center gap-1">
-              <lucide-icon [img]="AlertCircle" class="w-3 h-3"></lucide-icon>
-              Amount must be greater than 0
-            </p>
-          }
+        <!-- Amount + Date -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <input
+              [class.input-error]="expenseForm.get('amount')?.invalid && expenseForm.get('amount')?.touched"
+              class="input input-bordered w-full"
+              formControlName="amount"
+              placeholder="Amount (₹)"
+              type="number"
+            />
+            @if (expenseForm.get('amount')?.touched && expenseForm.get('amount')?.hasError('required')) {
+              <p class="text-error text-xs flex items-center gap-1">
+                <lucide-icon [img]="AlertCircle" class="w-3 h-3"></lucide-icon>
+                Amount is required
+              </p>
+            }
+            @if (expenseForm.get('amount')?.touched && expenseForm.get('amount')?.hasError('min')) {
+              <p class="text-error text-xs flex items-center gap-1">
+                <lucide-icon [img]="AlertCircle" class="w-3 h-3"></lucide-icon>
+                Amount must be greater than 0
+              </p>
+            }
+          </div>
+
+          <div class="space-y-1">
+            <input
+              [class.input-error]="expenseForm.get('date')?.invalid && expenseForm.get('date')?.touched"
+              class="input input-bordered w-full"
+              formControlName="date"
+              type="date"
+            />
+            @if (expenseForm.get('date')?.touched && expenseForm.get('date')?.hasError('required')) {
+              <p class="text-error text-xs flex items-center gap-1">
+                <lucide-icon [img]="AlertCircle" class="w-3 h-3"></lucide-icon>
+                Date is required
+              </p>
+            }
+          </div>
         </div>
 
-        <!-- Date -->
-        <div class="space-y-1">
-          <input
-            [class.input-error]="expenseForm.get('date')?.invalid && expenseForm.get('date')?.touched"
-            class="input input-bordered w-full"
-            formControlName="date"
-            type="date"
-          />
-          @if (expenseForm.get('date')?.touched && expenseForm.get('date')?.hasError('required')) {
-            <p class="text-error text-xs flex items-center gap-1">
-              <lucide-icon [img]="AlertCircle" class="w-3 h-3"></lucide-icon>
-              Date is required
-            </p>
-          }
+        <!-- Paid by selector (enabled on Demo trips so users can try both directions) -->
+        @if (tripDetails().isDemo) {
+          <div class="space-y-1">
+            <label class="text-xs font-medium opacity-70">Paid by</label>
+            <select formControlName="paidBy" class="select select-bordered select-sm w-full">
+              @for (user of connectedUserDetails(); track user.uid) {
+                <option [value]="user.uid">
+                  {{ user.uid === currentUser()?.uid ? 'You' : user.name }}
+                </option>
+              }
+            </select>
+          </div>
+        }
+
+        <!-- Category Selector -->
+        <div class="space-y-1.5">
+          <label class="text-xs font-medium opacity-70">Category</label>
+          <div class="flex flex-wrap gap-1.5">
+            @for (cat of categories; track cat.id) {
+              <button
+                type="button"
+                (click)="expenseForm.get('category')?.setValue(cat.id)"
+                [class.btn-primary]="expenseForm.get('category')?.value === cat.id"
+                [class.btn-ghost]="expenseForm.get('category')?.value !== cat.id"
+                class="btn btn-xs gap-1 rounded-full border border-base-300"
+              >
+                <lucide-icon [img]="cat.icon" class="w-3 h-3"></lucide-icon>
+                {{ cat.shortLabel }}
+              </button>
+            }
+          </div>
         </div>
 
-        <!-- Split With -->
-        <div>
-          <label class="label">
-            <span class="label-text font-medium">Split with</span>
-
+        <!-- Split Mode Tabs -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-sm font-medium">Split method</span>
             <button
               (click)="toggleSelectAll()"
               class="btn btn-xs btn-ghost text-primary"
@@ -532,41 +720,122 @@
             >
               {{ isAllSelected() ? 'Deselect All' : 'Select All' }}
             </button>
-          </label>
-          <div class="space-y-2 max-h-40 overflow-y-auto">
+          </div>
+
+          <div class="grid grid-cols-4 gap-1 bg-base-200 p-1 rounded-lg">
+            @for (opt of splitTypeOptions; track opt.value) {
+              <button
+                type="button"
+                (click)="setSplitType(opt.value)"
+                [class.bg-base-100]="splitType() === opt.value"
+                [class.shadow-xs]="splitType() === opt.value"
+                [class.text-primary]="splitType() === opt.value"
+                [class.font-semibold]="splitType() === opt.value"
+                class="py-1.5 px-2 rounded-md text-xs transition cursor-pointer"
+              >
+                {{ opt.label }}
+              </button>
+            }
+          </div>
+
+          <!-- Split Members List -->
+          <div class="space-y-1.5 max-h-52 overflow-y-auto pr-1">
             @if (connectedUserDetails().length > 0) {
               @for (user of connectedUserDetails(); track user.uid) {
-                @if (user.uid !== currentUser()?.uid) {
-                  <label class="flex items-center gap-3 cursor-pointer p-2 rounded-lg hover:bg-base-200">
-                    <input
-                      (change)="onMemberToggle(user.uid, $event)"
-                      [checked]="isMemberSelected(user.uid)"
-                      type="checkbox"
-                    />
-                    <!-- Avatar -->
-                    <div class="w-8 h-8 rounded-full overflow-hidden bg-base-300
-                        flex items-center justify-center text-xs font-semibold flex-shrink-0">
-                      @if (user.photoURL) {
-                        <img
-                          [alt]="user.name"
-                          [src]="user.photoURL"
-                          class="object-cover w-full h-full"
-                          referrerpolicy="no-referrer"
-                        />
-                      } @else {
-                        {{ user.name?.charAt(0)?.toUpperCase() }}
-                      }
-                    </div>
+                @if (splitType() !== 'equal' || user.uid !== currentUser()?.uid) {
+                  <div class="flex items-center justify-between gap-3 p-2 rounded-lg hover:bg-base-200">
+                    <label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+                      <input
+                        (change)="onMemberToggle(user.uid, $event)"
+                        [checked]="isMemberSelected(user.uid)"
+                        type="checkbox"
+                        class="checkbox checkbox-sm checkbox-primary"
+                      />
+                      <div class="w-8 h-8 rounded-full overflow-hidden bg-base-300
+                          flex items-center justify-center text-xs font-semibold flex-shrink-0">
+                        @if (user.photoURL) {
+                          <img
+                            [alt]="user.name"
+                            [src]="user.photoURL"
+                            class="object-cover w-full h-full"
+                            referrerpolicy="no-referrer"
+                          />
+                        } @else {
+                          {{ user.name?.charAt(0)?.toUpperCase() }}
+                        }
+                      </div>
+                      <span class="text-sm font-medium truncate">
+                        {{ user.uid === currentUser()?.uid ? 'You' : user.name }}
+                      </span>
+                    </label>
 
-                    <!-- Name -->
-                    <span class="text-sm font-medium">{{ user.name }}</span>
-                  </label>
+                    @if (splitType() !== 'equal') {
+                      <div class="flex items-center gap-2 flex-shrink-0">
+                        <div class="relative flex items-center">
+                          @if (splitType() === 'exact') {
+                            <span class="text-xs opacity-50 mr-1">₹</span>
+                          }
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            [value]="getSplitValue(user.uid)"
+                            (input)="updateSplitValue(user.uid, $any($event.target).value)"
+                            class="input input-bordered input-xs w-20 text-right"
+                            [disabled]="!isMemberSelected(user.uid)"
+                          />
+                          @if (splitType() === 'percentage') {
+                            <span class="text-xs opacity-50 ml-1">%</span>
+                          } @else if (splitType() === 'shares') {
+                            <span class="text-xs opacity-50 ml-1">×</span>
+                          }
+                        </div>
+
+                        @if (splitType() !== 'exact' && isMemberSelected(user.uid) && formAmount() > 0) {
+                          <span class="text-[11px] opacity-60 w-16 text-right">
+                            ₹{{ getPreviewShareFor(user.uid) | number:'1.0-2' }}
+                          </span>
+                        }
+                      </div>
+                    }
+                  </div>
                 }
               }
             } @else {
-              <span>Loading members....</span>
+              <span class="text-xs opacity-60">Loading members...</span>
             }
           </div>
+
+          <!-- Split validation hint bar -->
+          @if (splitType() !== 'equal') {
+            @let status = splitValidation();
+            <div
+              [class.bg-success/10]="status.valid"
+              [class.text-success]="status.valid"
+              [class.bg-warning/10]="!status.valid"
+              [class.text-warning]="!status.valid"
+              class="text-xs px-3 py-2 rounded-lg flex items-center justify-between gap-2"
+            >
+              @if (status.valid) {
+                <span class="flex items-center gap-1.5 font-medium">
+                  <lucide-icon [img]="Check" class="w-3.5 h-3.5"></lucide-icon>
+                  Balanced split ready
+                </span>
+              } @else {
+                <span class="flex items-center gap-1.5">
+                  <lucide-icon [img]="AlertCircle" class="w-3.5 h-3.5 flex-shrink-0"></lucide-icon>
+                  {{ status.error }}
+                </span>
+              }
+            </div>
+          }
+
+          @if (splitError()) {
+            <p class="text-error text-xs flex items-center gap-1">
+              <lucide-icon [img]="AlertCircle" class="w-3 h-3"></lucide-icon>
+              {{ splitError() }}
+            </p>
+          }
         </div>
 
         <!-- Notes -->
@@ -574,31 +843,31 @@
           class="textarea textarea-bordered w-full"
           formControlName="notes"
           placeholder="Notes (optional)">
-  </textarea>
+        </textarea>
 
       </form>
 
       <div class="modal-action">
-
         <form method="dialog">
           <button (click)="closeExpenseModal()" class="btn">Cancel</button>
         </form>
 
-        <button (click)="addExpense()" class="btn btn-primary gap-2">
+        <button
+          (click)="addExpense()"
+          [disabled]="splitType() !== 'equal' && !splitValidation().valid"
+          class="btn btn-primary gap-2"
+        >
           <lucide-icon [img]="isEditMode() ? Pencil : Plus" class="w-4 h-4"></lucide-icon>
           {{ isEditMode() ? 'Update' : 'Save' }}
         </button>
-
-
       </div>
-
     }
 
   </div>
 
 </dialog>
 
-<!--SHOW ALL USER MODAL-->
+<!-- SHOW ALL USER MODAL -->
 <dialog class="modal" id="members_modal">
 
   <div class="modal-box max-w-md">
@@ -612,13 +881,10 @@
 
       @for (user of connectedUserDetails(); track user.uid) {
 
-        <div
-          class="flex items-center gap-3 p-3 rounded-lg bg-base-200">
+        <div class="flex items-center gap-3 p-3 rounded-lg bg-base-200">
 
           <div class="avatar placeholder">
-
             <div class="w-10 h-10 rounded-full bg-base-300 flex items-center justify-center overflow-hidden">
-
               @if (user.photoURL) {
                 <img
                   [alt]="user.name"
@@ -629,30 +895,22 @@
               } @else {
                 {{ user.name?.charAt(0)?.toUpperCase() }}
               }
-
             </div>
           </div>
 
-          <div>
-
-            @if (user.uid === currentUser().uid) {
-              <p class="font-medium text-sm">
-                You
-              </p>
-            } @else {
-              <p class="font-medium text-sm">
-                {{ user.name }}
-              </p>
-            }
-
-            <p class="text-xs opacity-60">
-              @if (user.isGuest || !user.email) {
+          <div class="min-w-0">
+            <p class="font-medium text-sm truncate">
+              {{ user.uid === currentUser().uid ? 'You' : user.name }}
+            </p>
+            <p class="text-xs opacity-60 truncate">
+              @if (tripDetails().isDemo && user.uid !== currentUser().uid) {
+                <span class="badge badge-info badge-soft badge-xs">Demo Buddy</span>
+              } @else if (user.isGuest || !user.email) {
                 <span class="badge badge-ghost badge-xs">Guest</span>
               } @else {
                 {{ user.email }}
               }
             </p>
-
           </div>
 
         </div>
@@ -660,23 +918,17 @@
       }
 
       @if (connectedUserDetails().length === 0) {
-
         <div class="text-center py-8 opacity-60">
           No members found
         </div>
-
       }
 
     </div>
 
     <div class="modal-action">
-
       <form method="dialog">
-        <button class="btn">
-          Close
-        </button>
+        <button class="btn">Close</button>
       </form>
-
     </div>
 
   </div>
@@ -703,16 +955,23 @@
   </div>
 </dialog>
 
-<!--SHOW ALL TRANSACTION USER MODAL-->
+<!-- SHOW ALL TRANSACTION USER MODAL -->
 <dialog class="modal" id="transaction_members_modal">
   <div class="modal-box max-w-md">
 
     <!-- Header -->
     <div class="flex items-center justify-between mb-6">
-      <h3 class="font-semibold text-lg flex items-center gap-2">
-        <lucide-icon [img]="Users" class="w-5 h-5 text-primary"></lucide-icon>
-        Split With
-      </h3>
+      <div>
+        <h3 class="font-semibold text-lg flex items-center gap-2">
+          <lucide-icon [img]="Users" class="w-5 h-5 text-primary"></lucide-icon>
+          Split Breakdown
+        </h3>
+        @if (activeTransactionExpense(); as exp) {
+          <p class="text-xs opacity-50 mt-0.5">
+            {{ getSplitTypeLabel(exp.splitType) }} split
+          </p>
+        }
+      </div>
 
       @if (activeTransactionExpense(); as exp) {
         <div class="text-right">
@@ -720,7 +979,7 @@
           <p class="text-sm font-medium">
             ₹ {{ exp.amount | number:'1.0-0' }}
             <span class="text-[11px] text-base-content/40 font-normal">
-              / {{ exp.members.length }} people
+              / {{ getPositiveParticipants(exp).length }} people
             </span>
           </p>
         </div>
@@ -755,22 +1014,30 @@
               }
             </p>
             <p class="text-xs text-base-content/40 truncate">
-              @if (entry.user.isGuest || !entry.user.email) {
+              @if (entry.splitDetail) {
+                <span>{{ entry.splitDetail }}</span>
+              } @else if (entry.user.isGuest || !entry.user.email) {
                 <span class="badge badge-ghost badge-xs">Guest</span>
               } @else {
                 {{ entry.user.email }}
               }
             </p>
+            @if (entry.hasPaid && !entry.isPayer && entry.paidAt) {
+              <p class="text-[10px] text-success/80 truncate mt-0.5">
+                Paid {{ entry.paidAt | date:'d MMM, h:mm a' }}
+                @if (entry.markedByName) {
+                  · by {{ entry.markedByName }}
+                }
+              </p>
+            }
           </div>
 
           <!-- Share amount -->
-          @if (activeTransactionExpense(); as exp) {
-            <p class="text-sm font-medium flex-shrink-0">
-              ₹ {{ (exp.amount / exp.members.length) | number:'1.0-0' }}
-            </p>
-          }
+          <p class="text-sm font-medium flex-shrink-0">
+            ₹ {{ entry.shareAmount | number:'1.0-2' }}
+          </p>
 
-          <!-- Status + Pay button -->
+          <!-- Status + Pay / Mark Received button -->
           <div class="flex items-center gap-2 flex-shrink-0">
             @if (entry.hasPaid) {
               <span class="text-xs font-medium text-success bg-success/10
@@ -788,6 +1055,12 @@
                   (click)="markAsPaid(activeTransactionExpense()!)"
                   class="btn btn-xs btn-primary rounded-md">
                   Pay
+                </button>
+              } @else if (activeTransactionExpense()?.paidBy === currentUser().uid) {
+                <button
+                  (click)="markAsPaid(activeTransactionExpense()!, entry.user.uid)"
+                  class="btn btn-xs btn-success btn-outline rounded-md">
+                  Received
                 </button>
               }
             }
@@ -813,11 +1086,94 @@
   </div>
 </dialog>
 
+<!-- WHATSAPP SUMMARY SHARE MODAL -->
+@if (showShareModal()) {
+  <dialog class="modal modal-open">
+    <div class="modal-box max-w-md">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-semibold text-lg flex items-center gap-2">
+          <lucide-icon [img]="Share2" class="w-5 h-5 text-primary"></lucide-icon>
+          Share Trip Summary
+        </h3>
+        <button (click)="showShareModal.set(false)" class="btn btn-ghost btn-sm btn-circle">
+          <lucide-icon [img]="X" class="w-4 h-4"></lucide-icon>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap gap-4 mb-3">
+        <label class="label cursor-pointer gap-2 p-0">
+          <input
+            type="checkbox"
+            class="checkbox checkbox-xs checkbox-primary"
+            [checked]="shareIncludeCategories()"
+            (change)="shareIncludeCategories.set($any($event.target).checked)"
+          />
+          <span class="text-xs">Include categories</span>
+        </label>
+
+        <label class="label cursor-pointer gap-2 p-0">
+          <input
+            type="checkbox"
+            class="checkbox checkbox-xs checkbox-primary"
+            [checked]="shareIncludeUpiIds()"
+            (change)="shareIncludeUpiIds.set($any($event.target).checked)"
+          />
+          <span class="text-xs">Include UPI IDs</span>
+        </label>
+
+        <label class="label cursor-pointer gap-2 p-0">
+          <input
+            type="checkbox"
+            class="checkbox checkbox-xs checkbox-primary"
+            [checked]="shareIncludePaidSummary()"
+            (change)="shareIncludePaidSummary.set($any($event.target).checked)"
+          />
+          <span class="text-xs">Include who paid what</span>
+        </label>
+      </div>
+
+      <pre class="bg-base-200 border border-base-300 rounded-box p-3 text-xs whitespace-pre-wrap font-sans max-h-72 overflow-y-auto leading-relaxed">{{ shareSummaryText() }}</pre>
+
+      <div class="modal-action flex-wrap gap-2 mt-4">
+        <button (click)="copyShareSummary()" class="btn btn-outline btn-sm gap-1.5 flex-1">
+          @if (shareCopied()) {
+            <lucide-icon [img]="Check" class="w-4 h-4 text-success"></lucide-icon>
+            Copied!
+          } @else {
+            <lucide-icon [img]="Copy" class="w-4 h-4"></lucide-icon>
+            Copy Text
+          }
+        </button>
+
+        <a
+          [href]="shareWhatsAppUrl()"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-success btn-sm gap-1.5 flex-1"
+        >
+          <lucide-icon [img]="Share2" class="w-4 h-4"></lucide-icon>
+          WhatsApp
+        </a>
+      </div>
+    </div>
+    <div (click)="showShareModal.set(false)" class="modal-backdrop"></div>
+  </dialog>
+}
+
+@if (showInviteModal() && tripDetails().id && !tripDetails().isDemo) {
+  <app-trip-invite-modal
+    [trip]="tripDetails()"
+    [inviterName]="currentUser().name"
+    (closed)="showInviteModal.set(false)"
+  />
+}
+
 @if (showUpiModal() && upiExpense() && upiPayer()) {
   <app-upi-payment
     (cancelled)="showUpiModal.set(false)"
     (paidConfirmed)="onUpiPaid($event)"
     [expense]="upiExpense()!"
     [payer]="upiPayer()!"
+    [debtorUid]="currentUser().uid"
   />
 }

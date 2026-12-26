@@ -1,0 +1,254 @@
+<div class="space-y-6">
+
+  <!-- WHO PAID WHAT — MEMBER LEDGER -->
+  <div class="bg-base-100 border border-base-200 rounded-box shadow-sm overflow-hidden">
+    <div class="px-4 py-3 border-b border-base-200 flex items-center justify-between gap-2">
+      <h2 class="font-semibold text-sm flex items-center gap-2">
+        <lucide-icon [img]="Users" class="w-4 h-4 text-primary"></lucide-icon>
+        Who Paid What
+      </h2>
+      <span class="text-xs opacity-50">{{ memberSummaries().length }} members</span>
+    </div>
+
+    @if (memberSummaries().length > 0) {
+      <div class="overflow-x-auto">
+        <table class="table table-sm">
+          <thead>
+            <tr class="text-[11px] uppercase opacity-60">
+              <th>Member</th>
+              <th class="text-right">Paid Out</th>
+              <th class="text-right">Own Share</th>
+              <th class="text-right hidden sm:table-cell">Settled</th>
+              <th class="text-right">Pending Net</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of memberSummaries(); track row.userId) {
+              @let user = getUser(row.userId);
+              <tr
+                class="hover cursor-pointer"
+                [class.bg-primary/5]="filterUserId() === row.userId"
+                (click)="filterUserId.set(filterUserId() === row.userId ? '' : row.userId)"
+              >
+                <td>
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-full overflow-hidden bg-base-300 flex items-center justify-center text-[11px] font-semibold flex-shrink-0">
+                      @if (user?.photoURL) {
+                        <img [src]="user!.photoURL" [alt]="user!.name" class="w-full h-full object-cover" referrerpolicy="no-referrer"/>
+                      } @else {
+                        {{ getDisplayName(row.userId).charAt(0).toUpperCase() }}
+                      }
+                    </div>
+                    <div>
+                      <p class="font-medium text-xs leading-tight">{{ getDisplayName(row.userId) }}</p>
+                      <p class="text-[10px] opacity-50">
+                        {{ row.expenseCount }} {{ row.expenseCount === 1 ? 'bill' : 'bills' }} paid
+                      </p>
+                    </div>
+                  </div>
+                </td>
+                <td class="text-right font-medium text-xs">₹{{ row.totalPaid | number:'1.0-0' }}</td>
+                <td class="text-right text-xs opacity-80">₹{{ row.totalShare | number:'1.0-0' }}</td>
+                <td class="text-right text-[11px] opacity-65 hidden sm:table-cell">
+                  @if (row.settledOut === 0 && row.settledIn === 0) {
+                    —
+                  } @else {
+                    @if (row.settledOut > 0) {
+                      <span class="mr-1">Sent ₹{{ row.settledOut | number:'1.0-0' }}</span>
+                    }
+                    @if (row.settledIn > 0) {
+                      <span>Got ₹{{ row.settledIn | number:'1.0-0' }}</span>
+                    }
+                  }
+                </td>
+                <td class="text-right text-xs font-semibold">
+                  @if (row.netPending > 0) {
+                    <span class="text-success">+₹{{ row.netPending | number:'1.0-0' }}</span>
+                  } @else if (row.netPending < 0) {
+                    <span class="text-error">−₹{{ (-row.netPending) | number:'1.0-0' }}</span>
+                  } @else {
+                    <span class="badge badge-success badge-soft badge-xs">Settled</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="px-4 py-2 bg-base-200/40 text-[11px] opacity-60">
+        Tip: Tap a member row to filter the activity log below.
+      </div>
+    } @else {
+      <div class="p-6 text-center text-sm opacity-60">No activity recorded yet.</div>
+    }
+  </div>
+
+  <!-- FILTER BAR -->
+  <div class="flex flex-wrap items-center gap-3">
+    <div class="join">
+      @for (opt of [
+        {label: 'All', value: 'all'},
+        {label: 'Expenses', value: 'expense'},
+        {label: 'Payments', value: 'settlement'}
+      ]; track opt.value) {
+        <button
+          type="button"
+          (click)="filterType.set($any(opt.value))"
+          [class.btn-primary]="filterType() === opt.value"
+          [class.btn-ghost]="filterType() !== opt.value"
+          class="btn btn-xs join-item border border-base-300"
+        >
+          {{ opt.label }}
+        </button>
+      }
+    </div>
+
+    <select
+      (change)="filterUserId.set($any($event.target).value)"
+      [value]="filterUserId()"
+      class="select select-bordered select-xs"
+    >
+      <option value="">Everyone</option>
+      @for (user of users(); track user.uid) {
+        <option [value]="user.uid">
+          {{ user.uid === currentUser().uid ? 'You' : user.name }}
+        </option>
+      }
+    </select>
+
+    <label class="input input-bordered input-xs flex items-center gap-1.5 flex-1 min-w-[160px] max-w-xs ml-auto">
+      <lucide-icon [img]="Search" class="w-3.5 h-3.5 opacity-50"></lucide-icon>
+      <input
+        type="text"
+        (input)="onSearch($event)"
+        placeholder="Search log..."
+        class="grow"
+      />
+    </label>
+  </div>
+
+  <!-- TIMELINE -->
+  @if (filteredEntries().length > 0) {
+    <div class="space-y-2.5">
+      @for (entry of filteredEntries(); track entry.id) {
+        @let meta = getCategoryMeta(entry.category);
+        @let isExpanded = expandedEntryId() === entry.id;
+
+        <div class="bg-base-100 border border-base-200 rounded-box p-3.5 shadow-xs space-y-2">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3 min-w-0">
+              <!-- Icon badge -->
+              @if (entry.type === 'expense') {
+                <div [class]="'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 border ' + meta.badgeClass">
+                  <lucide-icon [img]="meta.icon" class="w-4 h-4"></lucide-icon>
+                </div>
+              } @else {
+                <div class="w-8 h-8 rounded-full bg-success/15 text-success border border-success/25 flex items-center justify-center flex-shrink-0">
+                  <lucide-icon [img]="CheckCircle2" class="w-4 h-4"></lucide-icon>
+                </div>
+              }
+
+              <!-- Description -->
+              <div class="min-w-0 space-y-0.5">
+                @if (entry.type === 'expense') {
+                  <p class="text-sm leading-snug">
+                    <span class="font-semibold">{{ getDisplayName(entry.actorUid) }}</span>
+                    paid
+                    <span class="font-semibold">₹{{ entry.amount | number:'1.0-2' }}</span>
+                    for
+                    <span class="font-medium">{{ entry.expenseTitle }}</span>
+                  </p>
+                  <div class="flex items-center flex-wrap gap-1.5 text-[11px] opacity-60">
+                    <span>{{ entry.date | date:'d MMM y' }}</span>
+                    <span>•</span>
+                    <span>{{ meta.shortLabel }}</span>
+                    @if (entry.splitType && entry.splitType !== 'equal') {
+                      <span>• {{ getSplitTypeLabel(entry.splitType) }}</span>
+                    }
+                    <span>• {{ entry.paidCount }}/{{ entry.totalParticipants }} settled</span>
+                  </div>
+                } @else {
+                  <p class="text-sm leading-snug">
+                    <span class="font-semibold">{{ getDisplayName(entry.actorUid) }}</span>
+                    paid back
+                    <span class="font-semibold text-success">₹{{ entry.amount | number:'1.0-2' }}</span>
+                    to
+                    <span class="font-semibold">{{ getDisplayName(entry.counterpartyUid) }}</span>
+                    for
+                    <span class="font-medium">{{ entry.expenseTitle }}</span>
+                  </p>
+                  <div class="flex items-center flex-wrap gap-1.5 text-[11px] opacity-60">
+                    @if (entry.hasExactTimestamp) {
+                      <span>{{ entry.date | date:'d MMM y, h:mm a' }}</span>
+                    } @else {
+                      <span>Marked paid (time not recorded)</span>
+                    }
+                    @if (entry.markedByUid && entry.markedByUid !== entry.actorUid) {
+                      <span>• Confirmed by {{ getDisplayName(entry.markedByUid) }}</span>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+
+            <!-- Right actions -->
+            <div class="flex items-center gap-1 flex-shrink-0">
+              @if (entry.type === 'expense') {
+                <button
+                  type="button"
+                  (click)="toggleExpand(entry.id)"
+                  class="btn btn-ghost btn-xs gap-1"
+                >
+                  <span class="hidden sm:inline text-[11px]">{{ isExpanded ? 'Hide' : 'Split' }}</span>
+                  <lucide-icon [img]="isExpanded ? ChevronUp : ChevronDown" class="w-3.5 h-3.5"></lucide-icon>
+                </button>
+              } @else {
+                <span class="badge badge-success badge-soft badge-xs font-medium">Settled</span>
+              }
+            </div>
+          </div>
+
+          <!-- Expanded per-member shares on expense log entries -->
+          @if (entry.type === 'expense' && isExpanded && entry.participants?.length) {
+            <div class="pt-2 border-t border-base-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-1.5">
+                @for (p of entry.participants; track p.userId) {
+                  <span
+                    class="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border"
+                    [class.bg-success/10]="p.paid"
+                    [class.border-success/25]="p.paid"
+                    [class.text-success]="p.paid"
+                    [class.bg-error/10]="!p.paid"
+                    [class.border-error/25]="!p.paid"
+                    [class.text-error]="!p.paid"
+                  >
+                    <span class="font-medium">{{ getDisplayName(p.userId) }}:</span>
+                    <span>₹{{ p.amount | number:'1.0-2' }}</span>
+                    <span class="opacity-80">
+                      ({{ p.isPayer ? 'Payer' : (p.paid ? 'Paid' : 'Unpaid') }})
+                    </span>
+                  </span>
+                }
+              </div>
+
+              <button
+                type="button"
+                (click)="inspectExpense.emit(entry.expenseRef)"
+                class="btn btn-xs btn-ghost text-primary"
+              >
+                Open details
+              </button>
+            </div>
+          }
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="bg-base-100 border border-base-200 rounded-box p-12 text-center opacity-60">
+      <lucide-icon [img]="History" class="w-10 h-10 mx-auto mb-3 opacity-50"></lucide-icon>
+      <p class="font-medium text-sm">No matching activity</p>
+      <p class="text-xs mt-1">Try adjusting your filters or search query.</p>
+    </div>
+  }
+
+</div>

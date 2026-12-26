@@ -1,162 +1,152 @@
 import {Component, computed, input, signal} from '@angular/core';
 import {Expense} from '../../models/expense';
 import {AppUser} from '../../models/app-user';
-import {IndianRupee, LucideAngularModule, X} from 'lucide-angular';
-import {DecimalPipe} from '@angular/common';
+import {
+  ArrowLeftRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  IndianRupee,
+  LucideAngularModule,
+  X
+} from 'lucide-angular';
+import {DatePipe, DecimalPipe} from '@angular/common';
+import {
+  buildPairwiseExplanation,
+  calculateTripSettlements,
+  findCanceledPairs,
+  PairwiseExplanation,
+} from '../../utils/settlement-calculator';
+
+interface SettlementBreakdownEntry {
+  user: AppUser;
+  amount: number;
+  directAmount: number;
+  directOffset: number;
+  hasMutualOffset: boolean;
+  isSimplifiedAdjustment: boolean;
+  simplificationDelta: number;
+  noDirectBill: boolean;
+  explanation: PairwiseExplanation;
+}
+
+interface CanceledPairEntry {
+  user: AppUser;
+  explanation: PairwiseExplanation;
+}
 
 @Component({
   selector: 'app-trip-settlements',
   imports: [
     LucideAngularModule,
-    DecimalPipe
+    DecimalPipe,
+    DatePipe,
   ],
   templateUrl: './trip-settlements.html',
   styleUrl: './trip-settlements.css',
 })
 export class TripSettlements {
-  expenses    = input.required<Expense[]>();
+  expenses = input.required<Expense[]>();
   currentUser = input.required<AppUser>();
-  getUser     = input.required<(uid: string) => AppUser | undefined>();
+  getUser = input.required<(uid: string) => AppUser | undefined>();
 
   showModal = signal<'owe' | 'owed' | null>(null);
-  // ── Step 1: net balance per user ────────────────────────────────────────
-  totalOwed = computed(() =>
-    this.owedBreakdown().reduce((sum, e) => sum + e.amount, 0)
-  );
-  totalOwedToMe = computed(() =>
-    this.owedToMeBreakdown().reduce((sum, e) => sum + e.amount, 0)
-  );
+  expandedPeerId = signal<string | null>(null);
+  showCanceledPairs = signal(false);
+
   protected readonly IndianRupee = IndianRupee;
   protected readonly X = X;
+  protected readonly ChevronDown = ChevronDown;
+  protected readonly ChevronUp = ChevronUp;
+  protected readonly ArrowLeftRight = ArrowLeftRight;
+  protected readonly CheckCircle2 = CheckCircle2;
 
-  // ── Public computed for template ─────────────────────────────────────────
-  // Positive = creditor (is owed), Negative = debtor (owes)
-  private netBalances = computed(() => {
-    const balance = new Map<string, number>();
+  private settlements = computed(() =>
+    calculateTripSettlements(this.expenses(), {excludePaid: true})
+  );
 
-    for (const expense of this.expenses()) {
-      const members = expense.members;
-      if (!members?.length) continue;
-      if (members.length === 1 && members[0] === expense.paidBy) continue;
-
-      const share = expense.amount / members.length;
-
-      balance.set(expense.paidBy,
-        (balance.get(expense.paidBy) ?? 0) + expense.amount);
-
-      for (const memberId of members) {
-        balance.set(memberId,
-          (balance.get(memberId) ?? 0) - share);
-      }
-    }
-    return balance;
-  });
-  // ── Step 2: simplified settlements (minimum transactions) ───────────────
-  private settlements = computed(() => {
-    const balance = this.netBalances();
-
-    const creditors: { id: string; amount: number }[] = [];
-    const debtors:   { id: string; amount: number }[] = [];
-
-    for (const [uid, net] of balance.entries()) {
-      if (net >  0.01) creditors.push({ id: uid, amount:  net });
-      if (net < -0.01) debtors.push({   id: uid, amount: -net });
-    }
-
-    const result: { from: string; to: string; amount: number }[] = [];
-    let i = 0, j = 0;
-
-    while (i < debtors.length && j < creditors.length) {
-      const debtor   = debtors[i];
-      const creditor = creditors[j];
-      const settled  = Math.min(debtor.amount, creditor.amount);
-
-      result.push({
-        from:   debtor.id,
-        to:     creditor.id,
-        amount: Math.round(settled),
-      });
-
-      debtor.amount   -= settled;
-      creditor.amount -= settled;
-
-      if (debtor.amount   < 0.01) i++;
-      if (creditor.amount < 0.01) j++;
-    }
-
-    return result;
-  });
-  // ── Step 3: raw amounts before netting (to show mutual deduction hint) ──
-  private rawOwedByMe = computed(() => {
-    const me = this.currentUser()?.uid;
-    const map = new Map<string, number>();
-    if (!me) return map;
-
-    for (const expense of this.expenses()) {
-      const members = expense.members;
-      if (!members?.length || members.length === 1) continue;
-      if (expense.paidBy === me) continue;
-      if (!members.includes(me)) continue;
-
-      const share = expense.amount / members.length;
-      map.set(expense.paidBy,
-        (map.get(expense.paidBy) ?? 0) + share);
-    }
-    return map;
-  });
-  owedBreakdown = computed(() => {
+  owedBreakdown = computed<SettlementBreakdownEntry[]>(() => {
     const me = this.currentUser()?.uid;
     if (!me) return [];
 
     return this.settlements()
       .filter(s => s.from === me)
-      .map(s => {
-        const raw = Math.round(this.rawOwedByMe().get(s.to) ?? s.amount);
-        return {
-          user:           this.getUser()(s.to),
-          amount:         s.amount,
-          originalAmount: raw,
-          wasMutual:      raw > s.amount,
-          savedAmount:    raw - s.amount,
-        };
-      })
-      .filter(e => e.user && e.amount > 0);
+      .map(s => this.buildEntry(me, s.to, s.amount, 'owe'))
+      .filter((e): e is SettlementBreakdownEntry => !!e && e.amount > 0);
   });
-  private rawOwedToMe = computed(() => {
-    const me = this.currentUser()?.uid;
-    const map = new Map<string, number>();
-    if (!me) return map;
 
-    for (const expense of this.expenses()) {
-      const members = expense.members;
-      if (!members?.length || members.length === 1) continue;
-      if (expense.paidBy !== me) continue;
-
-      const share = expense.amount / members.length;
-      for (const memberId of members) {
-        if (memberId === me) continue;
-        map.set(memberId,
-          (map.get(memberId) ?? 0) + share);
-      }
-    }
-    return map;
-  });
-  owedToMeBreakdown = computed(() => {
+  owedToMeBreakdown = computed<SettlementBreakdownEntry[]>(() => {
     const me = this.currentUser()?.uid;
     if (!me) return [];
 
     return this.settlements()
       .filter(s => s.to === me)
-      .map(s => {
-        const raw = Math.round(this.rawOwedToMe().get(s.from) ?? s.amount);
-        return {
-          user:           this.getUser()(s.from),
-          amount:         s.amount,
-          originalAmount: raw,
-          wasMutual:      raw > s.amount,
-          savedAmount:    raw - s.amount,
-        };
-      })
-      .filter(e => e.user && e.amount > 0);
+      .map(s => this.buildEntry(me, s.from, s.amount, 'owed'))
+      .filter((e): e is SettlementBreakdownEntry => !!e && e.amount > 0);
   });
+
+  canceledPairs = computed<CanceledPairEntry[]>(() => {
+    const me = this.currentUser()?.uid;
+    if (!me) return [];
+
+    return findCanceledPairs(this.expenses(), me, {excludePaid: true})
+      .map(explanation => {
+        const user = this.getUser()(explanation.peerUid);
+        return user ? {user, explanation} : null;
+      })
+      .filter((e): e is CanceledPairEntry => !!e);
+  });
+
+  totalOwed = computed(() =>
+    this.owedBreakdown().reduce((sum, e) => sum + e.amount, 0)
+  );
+
+  totalOwedToMe = computed(() =>
+    this.owedToMeBreakdown().reduce((sum, e) => sum + e.amount, 0)
+  );
+
+  openModal(kind: 'owe' | 'owed') {
+    this.expandedPeerId.set(null);
+    this.showCanceledPairs.set(false);
+    this.showModal.set(kind);
+  }
+
+  closeModal() {
+    this.showModal.set(null);
+    this.expandedPeerId.set(null);
+  }
+
+  toggleExpand(peerUid: string) {
+    this.expandedPeerId.set(this.expandedPeerId() === peerUid ? null : peerUid);
+  }
+
+  private buildEntry(
+    me: string,
+    peerUid: string,
+    simplifiedAmount: number,
+    direction: 'owe' | 'owed'
+  ): SettlementBreakdownEntry | null {
+    const user = this.getUser()(peerUid);
+    if (!user) return null;
+
+    const explanation = buildPairwiseExplanation(this.expenses(), me, peerUid, {excludePaid: true});
+    // Expected direct balance signed toward this side of the modal
+    const signedDirect = direction === 'owe' ? -explanation.directNet : explanation.directNet;
+    const directAmount = Math.round(signedDirect);
+    const simplificationDelta = Math.round(simplifiedAmount - signedDirect);
+    const noDirectBill = explanation.totalIOwe <= 0.01 && explanation.totalTheyOwe <= 0.01;
+    const isSimplifiedAdjustment = !noDirectBill && Math.abs(simplificationDelta) >= 1;
+
+    return {
+      user,
+      amount: simplifiedAmount,
+      directAmount,
+      directOffset: Math.round(explanation.directOffset),
+      hasMutualOffset: explanation.directOffset > 0.01,
+      isSimplifiedAdjustment,
+      simplificationDelta,
+      noDirectBill,
+      explanation,
+    };
+  }
 }

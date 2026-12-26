@@ -134,4 +134,34 @@ describe('calculateProfileSummary', () => {
     expect(result.toGetPeople).toEqual([]);
     expect(result.netBalance).toBe(0);
   });
+
+  it('should respect custom splits and exclude demo trips from profile summary', () => {
+    const realTrip = makeTrip('t1', 'Goa');
+    const demoTrip: Trip = {...makeTrip('t-demo', 'Goa Demo', 'u2'), isDemo: true};
+    const expenses = {
+      t1: [
+        makeExpense({
+          tripId: 't1',
+          amount: 1000,
+          paidBy: me,
+          members: [me, 'u2'],
+          splitType: 'exact',
+          splits: [
+            {userId: me, amount: 250},
+            {userId: 'u2', amount: 750},
+          ],
+        }),
+      ],
+      't-demo': [
+        makeExpense({tripId: 't-demo', amount: 5000, paidBy: 'u2', members: [me, 'u2']}),
+      ],
+    };
+
+    const result = calculateProfileSummary(me, [realTrip, demoTrip], expenses, usersById);
+
+    expect(result.totalTrips).toBe(1);
+    expect(result.totalSpend).toBe(250);
+    expect(result.totalToGet).toBe(750);
+    expect(result.totalToPay).toBe(0);
+  });
 });

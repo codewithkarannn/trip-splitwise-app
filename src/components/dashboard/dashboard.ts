@@ -17,19 +17,24 @@ import {
   LucideAngularModule,
   Plane,
   Plus,
+  Sparkles,
   Trash,
+  UserPlus,
   Users,
   Wallet,
   X
 } from 'lucide-angular';
 import {DatePipe} from '@angular/common';
-import {Router} from '@angular/router';
+import {ActivatedRoute, Router} from '@angular/router';
 import {takeUntilDestroyed, toObservable} from '@angular/core/rxjs-interop';
 import {filter, switchMap, take} from 'rxjs';
 import {ThemeSwitcher} from '../theme-switcher/theme-switcher';
 import {AppUser} from '../../models/app-user';
 import {UserList} from '../shared/user-list/user-list';
 import {UpiIdSettings} from '../upi-id-settings/upi-id-settings';
+import {TripInviteModal} from '../shared/trip-invite-modal/trip-invite-modal';
+import {DemoTripService} from '../../services/demo-trip-service';
+import {PENDING_JOIN_CODE_KEY} from '../../guards/auth-guard';
 
 @Component({
   selector: 'app-dashboard',
@@ -40,7 +45,8 @@ import {UpiIdSettings} from '../upi-id-settings/upi-id-settings';
     ThemeSwitcher,
     ReactiveFormsModule,
     UserList,
-    UpiIdSettings
+    UpiIdSettings,
+    TripInviteModal
   ],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
@@ -49,7 +55,9 @@ export class Dashboard implements OnInit, OnDestroy {
 
   tripService  = inject(TripService);
   authService  = inject(AuthService);
+  demoTripService = inject(DemoTripService);
   router       = inject(Router);
+  private route = inject(ActivatedRoute);
   private destroyRef = inject(DestroyRef);
 
   selectedTripId       = signal<string | null>(null);
@@ -64,6 +72,8 @@ export class Dashboard implements OnInit, OnDestroy {
   showUpiModal         = signal(false);
   showUpiNudge         = signal(false);
   isLinkingGoogle      = signal(false);
+  isCreatingDemo       = signal(false);
+  inviteTrip           = signal<Trip | null>(null);
   linkError            = signal<string | null>(null);
   linkSuccess          = signal(false);
 
@@ -84,6 +94,8 @@ export class Dashboard implements OnInit, OnDestroy {
   protected readonly Copy          = Copy;
   protected readonly Check         = Check;
   protected readonly Wallet        = Wallet;
+  protected readonly Sparkles      = Sparkles;
+  protected readonly UserPlus      = UserPlus;
   protected readonly X             = X;
 
   private injector = inject(Injector);
@@ -101,6 +113,14 @@ export class Dashboard implements OnInit, OnDestroy {
 
   get isGuest(): boolean {
     return !!this.currentUser()?.isGuest;
+  }
+
+  get existingDemoTrip(): Trip | undefined {
+    return this.myTrips().find(t => !!t.isDemo);
+  }
+
+  getMemberCount(trip: Trip): number {
+    return (trip.members?.length ?? 0) + (trip.demoMembers?.length ?? 0);
   }
 
   ngOnInit() {
@@ -130,7 +150,42 @@ export class Dashboard implements OnInit, OnDestroy {
     ).subscribe(trips => {
       this.myTrips.set(trips);
       this.loading.set(false);
+      // Lazily backfill /tripInvites/{shareCode} for pre-existing trips
+      for (const trip of trips) {
+        this.tripService.ensureInviteDoc(trip);
+      }
+      this.checkPendingJoinCode();
     });
+  }
+
+  private checkedJoinCode = false;
+  private checkPendingJoinCode() {
+    if (this.checkedJoinCode) return;
+    this.checkedJoinCode = true;
+
+    let code = this.route.snapshot.queryParamMap.get('join')?.trim().toUpperCase() || '';
+    if (!code) {
+      try {
+        code = sessionStorage.getItem(PENDING_JOIN_CODE_KEY)?.trim().toUpperCase() || '';
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    if (!code) return;
+
+    try {
+      sessionStorage.removeItem(PENDING_JOIN_CODE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+
+    this.joinCode = code;
+    this.router.navigate([], {queryParams: {join: null}, queryParamsHandling: 'merge', replaceUrl: true});
+    setTimeout(() => {
+      const modal = document.getElementById('join_trip_modal') as HTMLDialogElement;
+      modal?.showModal();
+    }, 0);
   }
 
   ngOnDestroy() {
@@ -160,6 +215,28 @@ export class Dashboard implements OnInit, OnDestroy {
 
   openTrip(tripId?: string) {
     this.router.navigate(['/trip'], { queryParams: { id: tripId } });
+  }
+
+  async openOrCreateDemoTrip() {
+    const existing = this.existingDemoTrip;
+    if (existing?.id) {
+      this.openTrip(existing.id);
+      return;
+    }
+
+    const user = this.currentUser();
+    if (!user?.uid || this.isCreatingDemo()) return;
+
+    this.isCreatingDemo.set(true);
+    try {
+      const tripId = await this.demoTripService.createDemoTrip(user);
+      this.openTrip(tripId);
+    } catch (err: any) {
+      console.error('Failed to create demo trip:', err);
+      this.linkError.set('Could not create sample demo trip. Please try again.');
+    } finally {
+      this.isCreatingDemo.set(false);
+    }
   }
 
   openProfile() {

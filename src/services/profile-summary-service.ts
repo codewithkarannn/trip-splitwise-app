@@ -4,6 +4,12 @@ import {Expense} from '../models/expense';
 import {AppUser} from '../models/app-user';
 import {ExpenseService} from './expense-service';
 import {AuthService} from './auth-service';
+import {
+  getMemberShare,
+  getPositiveParticipants,
+  isPersonalExpenseFor,
+} from '../utils/expense-split';
+import {isMemberPaidInExpense} from '../utils/settlement-calculator';
 
 export interface TripBalanceItem {
   tripId: string;
@@ -33,31 +39,21 @@ export interface ProfileSummary {
   toGetPeople: PersonBalance[];
 }
 
-function isMemberPaidInExpense(expense: Expense, uid: string): boolean {
-  if (expense.paidBy === uid) return true;
-  if (expense.settlements?.length) {
-    const entry = expense.settlements.find(s => s.userId === uid);
-    return entry ? entry.paid : false;
-  }
-  return false;
-}
-
 export function calculateProfileSummary(
   currentUid: string,
   trips: Trip[],
   expensesByTrip: Record<string, Expense[]>,
   usersById: Map<string, AppUser>
 ): ProfileSummary {
-  const totalTrips = trips.length;
-  const tripsCreated = trips.filter(t => t.createdBy === currentUid).length;
+  const realTrips = trips.filter(t => !t.isDemo);
+  const totalTrips = realTrips.length;
+  const tripsCreated = realTrips.filter(t => t.createdBy === currentUid).length;
 
   let totalSpend = 0;
   let totalExpensesCount = 0;
 
-  // peerId -> totals across all trips
-  const peerTotals = new Map<string, { rawToPay: number; rawToGet: number }>();
-  // peerId -> tripId -> { tripName, rawToPay, rawToGet }
-  const peerTrips = new Map<string, Map<string, { tripName: string; rawToPay: number; rawToGet: number }>>();
+  const peerTotals = new Map<string, {rawToPay: number; rawToGet: number}>();
+  const peerTrips = new Map<string, Map<string, {tripName: string; rawToPay: number; rawToGet: number}>>();
 
   const addEntry = (
     peerId: string,
@@ -67,7 +63,7 @@ export function calculateProfileSummary(
     amount: number
   ) => {
     if (!peerTotals.has(peerId)) {
-      peerTotals.set(peerId, { rawToPay: 0, rawToGet: 0 });
+      peerTotals.set(peerId, {rawToPay: 0, rawToGet: 0});
     }
     const tot = peerTotals.get(peerId)!;
     if (kind === 'pay') tot.rawToPay += amount;
@@ -78,52 +74,53 @@ export function calculateProfileSummary(
     }
     const tripMap = peerTrips.get(peerId)!;
     if (!tripMap.has(tripId)) {
-      tripMap.set(tripId, { tripName, rawToPay: 0, rawToGet: 0 });
+      tripMap.set(tripId, {tripName, rawToPay: 0, rawToGet: 0});
     }
     const entry = tripMap.get(tripId)!;
     if (kind === 'pay') entry.rawToPay += amount;
     else entry.rawToGet += amount;
   };
 
-  for (const trip of trips) {
+  for (const trip of realTrips) {
     const tripId = trip.id;
     if (!tripId) continue;
 
     const expenses = expensesByTrip[tripId] ?? [];
     for (const expense of expenses) {
-      const members = expense.members ?? [];
-      if (!members.length) continue;
+      const participants = getPositiveParticipants(expense);
+      if (!participants.length) continue;
 
-      const isUserInvolved = expense.paidBy === currentUid || members.includes(currentUid);
+      const isUserInvolved = expense.paidBy === currentUid || participants.includes(currentUid);
       if (!isUserInvolved) continue;
 
       totalExpensesCount += 1;
 
-      const isPersonal = members.length === 1 && members[0] === expense.paidBy;
-      if (isPersonal) {
+      if (isPersonalExpenseFor(expense)) {
         if (expense.paidBy === currentUid) {
           totalSpend += expense.amount;
         }
         continue;
       }
 
-      const share = expense.amount / members.length;
-
-      if (members.includes(currentUid)) {
-        totalSpend += share;
+      if (participants.includes(currentUid)) {
+        totalSpend += getMemberShare(expense, currentUid);
       }
 
       if (expense.paidBy !== currentUid) {
-        // Current user may owe the payer
-        if (members.includes(currentUid) && !isMemberPaidInExpense(expense, currentUid)) {
-          addEntry(expense.paidBy, tripId, trip.name, 'pay', share);
+        if (participants.includes(currentUid) && !isMemberPaidInExpense(expense, currentUid)) {
+          const share = getMemberShare(expense, currentUid);
+          if (share > 0.001) {
+            addEntry(expense.paidBy, tripId, trip.name, 'pay', share);
+          }
         }
       } else {
-        // Current user paid — others in members may owe them
-        for (const memberId of members) {
+        for (const memberId of participants) {
           if (memberId === currentUid) continue;
           if (!isMemberPaidInExpense(expense, memberId)) {
-            addEntry(memberId, tripId, trip.name, 'get', share);
+            const share = getMemberShare(expense, memberId);
+            if (share > 0.001) {
+              addEntry(memberId, tripId, trip.name, 'get', share);
+            }
           }
         }
       }
@@ -200,7 +197,7 @@ export class ProfileSummaryService {
   private authService = inject(AuthService);
 
   async loadProfileSummary(currentUid: string, trips: Trip[]): Promise<ProfileSummary> {
-    const validTrips = trips.filter(t => !!t.id);
+    const validTrips = trips.filter(t => !!t.id && !t.isDemo);
 
     const expenseEntries = await Promise.all(
       validTrips.map(async trip => {
@@ -218,6 +215,9 @@ export class ProfileSummaryService {
         if (exp.paidBy && exp.paidBy !== currentUid) peerIds.add(exp.paidBy);
         for (const m of exp.members ?? []) {
           if (m && m !== currentUid) peerIds.add(m);
+        }
+        for (const s of exp.splits ?? []) {
+          if (s.userId && s.userId !== currentUid) peerIds.add(s.userId);
         }
       }
     }

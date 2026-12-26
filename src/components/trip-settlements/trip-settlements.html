@@ -3,8 +3,8 @@
 
   <!-- You Owe -->
   <div
-    (click)="totalOwed() > 0 && showModal.set('owe')"
-    [class.cursor-pointer]="totalOwed() > 0"
+    (click)="(totalOwed() > 0 || canceledPairs().length > 0) && openModal('owe')"
+    [class.cursor-pointer]="totalOwed() > 0 || canceledPairs().length > 0"
     class="stat bg-base-100 shadow rounded-box"
   >
     <div class="stat-title text-xs">You Owe</div>
@@ -13,7 +13,9 @@
     </div>
     <div class="stat-desc text-xs mt-1">
       @if (totalOwed() > 0) {
-        Tap to see breakdown
+        Tap to see exact math
+      } @else if (canceledPairs().length > 0) {
+        Settled · Tap to view offsets
       } @else {
         You're all settled! 🎉
       }
@@ -22,8 +24,8 @@
 
   <!-- Owed to You -->
   <div
-    (click)="totalOwedToMe() > 0 && showModal.set('owed')"
-    [class.cursor-pointer]="totalOwedToMe() > 0"
+    (click)="(totalOwedToMe() > 0 || canceledPairs().length > 0) && openModal('owed')"
+    [class.cursor-pointer]="totalOwedToMe() > 0 || canceledPairs().length > 0"
     class="stat bg-base-100 shadow rounded-box"
   >
     <div class="stat-title text-xs">Owed to You</div>
@@ -32,7 +34,9 @@
     </div>
     <div class="stat-desc text-xs mt-1">
       @if (totalOwedToMe() > 0) {
-        Tap to see breakdown
+        Tap to see exact math
+      } @else if (canceledPairs().length > 0) {
+        Settled · Tap to view offsets
       } @else {
         Nothing pending
       }
@@ -44,7 +48,7 @@
 
 <!-- BREAKDOWN MODAL -->
 <dialog [class.modal-open]="showModal() !== null" class="modal">
-  <div class="modal-box max-w-sm">
+  <div class="modal-box max-w-md max-h-[85vh] overflow-y-auto">
 
     <div class="flex items-center justify-between mb-4">
       <h3 class="font-semibold text-lg flex items-center gap-2">
@@ -56,125 +60,236 @@
           Owed to You
         }
       </h3>
-      <button (click)="showModal.set(null)" class="btn btn-ghost btn-sm btn-circle">
+      <button (click)="closeModal()" class="btn btn-ghost btn-sm btn-circle">
         <lucide-icon [img]="X" class="w-4 h-4"></lucide-icon>
       </button>
     </div>
 
     <div class="space-y-3">
+      @let entries = showModal() === 'owe' ? owedBreakdown() : owedToMeBreakdown();
+      @let isOwe = showModal() === 'owe';
 
-      <!-- YOU OWE SECTION -->
-      @if (showModal() === 'owe') {
-        @for (entry of owedBreakdown(); track entry.user!.uid) {
-          <div class="flex flex-col gap-1.5 p-3 bg-base-200 rounded-box">
+      @for (entry of entries; track entry.user.uid) {
+        @let isExpanded = expandedPeerId() === entry.user.uid;
+        <div class="flex flex-col gap-2 p-3 bg-base-200 rounded-box">
 
-            <div class="flex items-center justify-between">
-
-              <!-- Avatar + Name -->
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-full overflow-hidden bg-base-300
-                            flex items-center justify-center text-sm font-semibold flex-shrink-0">
-                  @if (entry.user!.photoURL) {
-                    <img [alt]="entry.user!.name" [src]="entry.user!.photoURL"
-                         class="object-cover w-full h-full" referrerpolicy="no-referrer"/>
-                  } @else {
-                    {{ entry.user!.name?.charAt(0)?.toUpperCase() }}
-                  }
-                </div>
-                <span class="text-sm font-medium">{{ entry.user!.name }}</span>
-              </div>
-
-              <!-- Amount -->
-              <div class="text-right">
-                @if (entry.wasMutual) {
-                  <!-- Strikethrough original -->
-                  <div class="text-xs line-through opacity-40 text-error">
-                    ₹ {{ entry.originalAmount | number:'1.0-0' }}
-                  </div>
+          <!-- Summary row -->
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-full overflow-hidden bg-base-300
+                          flex items-center justify-center text-sm font-semibold flex-shrink-0">
+                @if (entry.user.photoURL) {
+                  <img [alt]="entry.user.name" [src]="entry.user.photoURL"
+                       class="object-cover w-full h-full" referrerpolicy="no-referrer"/>
+                } @else {
+                  {{ entry.user.name?.charAt(0)?.toUpperCase() }}
                 }
-                <span class="text-error font-bold">₹ {{ entry.amount | number:'1.0-0' }}</span>
               </div>
-
+              <div class="min-w-0">
+                <p class="text-sm font-medium truncate">{{ entry.user.name }}</p>
+                <p class="text-[11px] opacity-60">
+                  @if (entry.noDirectBill) {
+                    Via group simplification
+                  } @else if (entry.hasMutualOffset && entry.isSimplifiedAdjustment) {
+                    Mutual offset + simplified
+                  } @else if (entry.hasMutualOffset) {
+                    After ₹{{ entry.directOffset | number:'1.0-0' }} mutual offset
+                  } @else if (entry.isSimplifiedAdjustment) {
+                    Adjusted by group simplification
+                  } @else {
+                    Direct balance
+                  }
+                </p>
+              </div>
             </div>
 
-            <!-- Mutual deduction hint -->
-            @if (entry.wasMutual) {
-              <div class="flex items-center gap-1.5 text-xs text-warning bg-warning/10
-                          border border-warning/20 rounded-lg px-2 py-1">
-                <span>↕</span>
-                <span>
-                  Mutual expenses deducted —  ₹ {{ entry.savedAmount | number:'1.0-0' }}
-                </span>
-              </div>
-            }
-
+            <div class="text-right flex-shrink-0">
+              @if (entry.hasMutualOffset && !entry.noDirectBill) {
+                <div class="text-[11px] line-through opacity-40"
+                     [class.text-error]="isOwe"
+                     [class.text-success]="!isOwe">
+                  ₹ {{ (isOwe ? entry.explanation.totalIOwe : entry.explanation.totalTheyOwe) | number:'1.0-0' }}
+                </div>
+              }
+              <span class="font-bold text-base"
+                    [class.text-error]="isOwe"
+                    [class.text-success]="!isOwe">
+                ₹ {{ entry.amount | number:'1.0-0' }}
+              </span>
+            </div>
           </div>
-        }
 
-        @if (owedBreakdown().length === 0) {
-          <p class="text-center opacity-60 py-6">You're all settled! 🎉</p>
-        }
-      }
+          <!-- Clear status badges -->
+          @if (entry.hasMutualOffset || entry.isSimplifiedAdjustment || entry.noDirectBill) {
+            <div class="flex flex-wrap gap-1.5">
+              @if (entry.hasMutualOffset) {
+                <span class="inline-flex items-center gap-1 text-[11px] text-warning bg-warning/10
+                             border border-warning/25 rounded-md px-2 py-0.5">
+                  ↕ ₹{{ entry.directOffset | number:'1.0-0' }} mutual offset canceled
+                </span>
+              }
+              @if (entry.noDirectBill || entry.isSimplifiedAdjustment) {
+                <span class="inline-flex items-center gap-1 text-[11px] text-info bg-info/10
+                             border border-info/25 rounded-md px-2 py-0.5">
+                  <lucide-icon [img]="ArrowLeftRight" class="w-3 h-3"></lucide-icon>
+                  Simplified transfer
+                </span>
+              }
+            </div>
+          }
 
-      <!-- OWED TO YOU SECTION -->
-      @if (showModal() === 'owed') {
-        @for (entry of owedToMeBreakdown(); track entry.user!.uid) {
-          <div class="flex flex-col gap-1.5 p-3 bg-base-200 rounded-box">
+          <!-- Expand exact math button -->
+          <button
+            type="button"
+            (click)="toggleExpand(entry.user.uid)"
+            class="flex items-center justify-between text-xs font-medium opacity-70 hover:opacity-100
+                   hover:text-primary transition pt-1 border-t border-base-300/70"
+          >
+            <span>{{ isExpanded ? 'Hide exact math' : 'See exact math' }}</span>
+            <lucide-icon [img]="isExpanded ? ChevronUp : ChevronDown" class="w-3.5 h-3.5"></lucide-icon>
+          </button>
 
-            <div class="flex items-center justify-between">
-
-              <!-- Avatar + Name -->
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-full overflow-hidden bg-base-300
-                            flex items-center justify-center text-sm font-semibold flex-shrink-0">
-                  @if (entry.user!.photoURL) {
-                    <img [alt]="entry.user!.name" [src]="entry.user!.photoURL"
-                         class="object-cover w-full h-full" referrerpolicy="no-referrer"/>
+          <!-- Expanded step-by-step calculation -->
+          @if (isExpanded) {
+            <div class="bg-base-100 rounded-lg p-3 space-y-2.5 text-xs border border-base-300/60">
+              @if (entry.noDirectBill) {
+                <p class="opacity-75 leading-relaxed">
+                  You have no direct unpaid bill with <span class="font-semibold">{{ entry.user.name }}</span>.
+                  To minimize total transfers across the trip, your net balance was routed directly to them
+                  instead of making an extra payment through another member.
+                </p>
+              } @else {
+                <!-- Side A: You owe peer -->
+                <div class="space-y-1">
+                  <div class="flex justify-between font-medium">
+                    <span class="text-error">You owe {{ entry.user.name }}</span>
+                    <span class="text-error">₹{{ entry.explanation.totalIOwe | number:'1.0-2' }}</span>
+                  </div>
+                  @if (entry.explanation.iOweItems.length === 0) {
+                    <p class="opacity-50 pl-2">No unpaid bills</p>
                   } @else {
-                    {{ entry.user!.name?.charAt(0)?.toUpperCase() }}
+                    @for (item of entry.explanation.iOweItems; track item.expenseId ?? item.title) {
+                      <div class="flex justify-between gap-2 pl-2 opacity-80">
+                        <span class="truncate">
+                          • {{ item.title }}
+                          <span class="opacity-60">({{ item.date | date:'d MMM' }})</span>
+                        </span>
+                        <span class="flex-shrink-0">₹{{ item.shareAmount | number:'1.0-2' }}</span>
+                      </div>
+                    }
                   }
                 </div>
-                <span class="text-sm font-medium">{{ entry.user!.name }}</span>
-              </div>
 
-              <!-- Amount -->
-              <div class="text-right">
-                @if (entry.wasMutual) {
-                  <!-- Strikethrough original -->
-                  <div class="text-xs line-through opacity-40 text-success">
-                    ₹ {{ entry.originalAmount | number:'1.0-0' }}
+                <!-- Side B: Peer owes you -->
+                <div class="space-y-1 pt-1.5 border-t border-base-200">
+                  <div class="flex justify-between font-medium">
+                    <span class="text-success">{{ entry.user.name }} owes you</span>
+                    <span class="text-success">₹{{ entry.explanation.totalTheyOwe | number:'1.0-2' }}</span>
                   </div>
-                }
-                <span class="text-success font-bold">₹ {{ entry.amount | number:'1.0-0' }}</span>
-              </div>
+                  @if (entry.explanation.theyOweItems.length === 0) {
+                    <p class="opacity-50 pl-2">No unpaid bills</p>
+                  } @else {
+                    @for (item of entry.explanation.theyOweItems; track item.expenseId ?? item.title) {
+                      <div class="flex justify-between gap-2 pl-2 opacity-80">
+                        <span class="truncate">
+                          • {{ item.title }}
+                          <span class="opacity-60">({{ item.date | date:'d MMM' }})</span>
+                        </span>
+                        <span class="flex-shrink-0">₹{{ item.shareAmount | number:'1.0-2' }}</span>
+                      </div>
+                    }
+                  }
+                </div>
 
+                <!-- Reconciliation summary -->
+                <div class="pt-2 border-t border-base-300 space-y-1">
+                  @if (entry.hasMutualOffset) {
+                    <div class="flex justify-between text-warning">
+                      <span>Mutual offset canceled</span>
+                      <span>₹{{ entry.directOffset | number:'1.0-2' }}</span>
+                    </div>
+                  }
+                  <div class="flex justify-between opacity-80">
+                    <span>Direct balance</span>
+                    <span>
+                      @if (entry.directAmount >= 0) {
+                        ₹{{ entry.directAmount | number:'1.0-0' }}
+                      } @else {
+                        −₹{{ (-entry.directAmount) | number:'1.0-0' }} (opposite way)
+                      }
+                    </span>
+                  </div>
+                  @if (entry.isSimplifiedAdjustment) {
+                    <div class="flex justify-between text-info">
+                      <span>Group simplification shift</span>
+                      <span>
+                        {{ entry.simplificationDelta >= 0 ? '+' : '−' }}₹{{ (entry.simplificationDelta >= 0 ? entry.simplificationDelta : -entry.simplificationDelta) | number:'1.0-0' }}
+                      </span>
+                    </div>
+                    <p class="text-[11px] opacity-60 leading-snug pt-0.5">
+                      Combined with balances involving other members so fewer payments are needed overall.
+                    </p>
+                  }
+                  <div class="flex justify-between font-semibold pt-1.5 border-t border-base-200">
+                    <span>Final to {{ isOwe ? 'pay' : 'receive' }}</span>
+                    <span [class.text-error]="isOwe" [class.text-success]="!isOwe">
+                      ₹{{ entry.amount | number:'1.0-0' }}
+                    </span>
+                  </div>
+                </div>
+              }
             </div>
+          }
 
-            <!-- Mutual deduction hint -->
-            @if (entry.wasMutual) {
-              <div class="flex items-center gap-1.5 text-xs text-warning bg-warning/10
-                          border border-warning/20 rounded-lg px-2 py-1">
-                <span>↕</span>
-                <span>
-                  Mutual expenses deducted — ₹ {{ entry.savedAmount | number:'1.0-0' }}
-                </span>
-              </div>
-            }
-
-          </div>
-        }
-
-        @if (owedToMeBreakdown().length === 0) {
-          <p class="text-center opacity-60 py-6">Nothing pending</p>
-        }
+        </div>
       }
 
+      @if (entries.length === 0) {
+        <p class="text-center opacity-60 py-4 text-sm">
+          {{ isOwe ? "You're all settled! 🎉" : 'Nothing pending' }}
+        </p>
+      }
+
+      <!-- Collapsible fully canceled-out mutual pairs -->
+      @if (canceledPairs().length > 0) {
+        <div class="pt-2 border-t border-base-300">
+          <button
+            type="button"
+            (click)="showCanceledPairs.set(!showCanceledPairs())"
+            class="flex items-center justify-between w-full text-xs font-medium opacity-70 hover:opacity-100 transition py-1"
+          >
+            <span class="flex items-center gap-1.5">
+              <lucide-icon [img]="CheckCircle2" class="w-3.5 h-3.5 text-success"></lucide-icon>
+              Canceled-out balances ({{ canceledPairs().length }})
+            </span>
+            <lucide-icon [img]="showCanceledPairs() ? ChevronUp : ChevronDown" class="w-3.5 h-3.5"></lucide-icon>
+          </button>
+
+          @if (showCanceledPairs()) {
+            <div class="space-y-2 mt-2">
+              @for (pair of canceledPairs(); track pair.user.uid) {
+                <div class="bg-success/5 border border-success/20 rounded-lg p-2.5 text-xs space-y-1">
+                  <div class="flex justify-between items-center font-medium">
+                    <span>{{ pair.user.name }}</span>
+                    <span class="text-success">₹0 net</span>
+                  </div>
+                  <p class="opacity-70">
+                    You owed ₹{{ pair.explanation.totalIOwe | number:'1.0-0' }} and
+                    {{ pair.user.name }} owed ₹{{ pair.explanation.totalTheyOwe | number:'1.0-0' }}
+                    — canceled out completely.
+                  </p>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
     </div>
 
     <div class="modal-action">
-      <button (click)="showModal.set(null)" class="btn btn-sm w-full">Close</button>
+      <button (click)="closeModal()" class="btn btn-sm w-full">Close</button>
     </div>
 
   </div>
-  <div (click)="showModal.set(null)" class="modal-backdrop"></div>
+  <div (click)="closeModal()" class="modal-backdrop"></div>
 </dialog>

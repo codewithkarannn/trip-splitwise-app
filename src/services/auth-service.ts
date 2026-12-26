@@ -10,7 +10,7 @@ import {
   User
 } from 'firebase/auth';
 import {collection, doc, getDoc, getDocs, onSnapshot, query, setDoc, where} from 'firebase/firestore';
-import {Observable, of, switchMap} from 'rxjs';
+import {combineLatest, map, Observable, of, switchMap} from 'rxjs';
 import {AppUser, AvatarType} from '../models/app-user';
 import {Router} from '@angular/router';
 import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
@@ -52,6 +52,16 @@ export class AuthService {
           this.router.navigate(['/dashboard']);
         }
       } else {
+        try {
+          const url = typeof window !== 'undefined' ? window.location.search : '';
+          const params = new URLSearchParams(url);
+          const code = params.get('join')?.trim().toUpperCase();
+          if (code) {
+            sessionStorage.setItem('pendingJoinCode', code);
+          }
+        } catch {
+          // Ignore storage access errors
+        }
         this.router.navigate(['/login']);
       }
     });
@@ -189,22 +199,34 @@ export class AuthService {
   }
 
   getUsersByIds(ids: string[]): Observable<AppUser[]> {
+    const uniqueIds = Array.from(new Set(ids.filter(Boolean)));
+    if (!uniqueIds.length) return of([]);
 
-    if (!ids.length) return of([]);
+    const chunkSize = 10;
+    const chunks: string[][] = [];
+    for (let i = 0; i < uniqueIds.length; i += chunkSize) {
+      chunks.push(uniqueIds.slice(i, i + chunkSize));
+    }
 
-    return new Observable(observer => {
-      const usersRef = collection(this.fireStore, 'users');
-      const q = query(usersRef, where('__name__', 'in', ids));
-      const unsub = onSnapshot(
-        q,
-        snapshot => {
-          const users = snapshot.docs.map(d => ({ uid: d.id, ...d.data() } as AppUser));
-          observer.next(users);
-        },
-        error => observer.error(error)
-      );
-      return () => unsub();
-    });
+    const chunkStreams = chunks.map(chunk =>
+      new Observable<AppUser[]>(observer => {
+        const usersRef = collection(this.fireStore, 'users');
+        const q = query(usersRef, where('__name__', 'in', chunk));
+        const unsub = onSnapshot(
+          q,
+          snapshot => {
+            const users = snapshot.docs.map(d => ({ uid: d.id, ...d.data() } as AppUser));
+            observer.next(users);
+          },
+          error => observer.error(error)
+        );
+        return () => unsub();
+      })
+    );
+
+    return combineLatest(chunkStreams).pipe(
+      map(groups => groups.flat())
+    );
   }
 
   private async saveUser(
