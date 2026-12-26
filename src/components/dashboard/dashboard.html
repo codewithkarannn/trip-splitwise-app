@@ -1,122 +1,27 @@
-<div class="min-h-screen bg-base-200 py-8 px-4">
+<div class="min-h-screen bg-base-200 pb-safe md:py-8 md:px-4">
   <div class="max-w-6xl mx-auto">
 
-    <!-- HEADER -->
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-6 mb-10">
-
-      <div class="space-y-2">
-        <div class="flex items-center gap-3 flex-wrap">
-          <lucide-icon [img]="Plane" class="w-5 h-5 text-primary"></lucide-icon>
-          <h1 class="text-2xl font-semibold tracking-tight">My Trips</h1>
-          @if (isGuest) {
-            <span class="badge badge-warning badge-sm font-medium">Guest</span>
-          }
+    <!-- ── MOBILE STICKY APP BAR (< md) ──────────────────────────────────── -->
+    <header class="md:hidden sticky top-0 z-30 bg-base-100/95 backdrop-blur-md border-b border-base-200 px-3.5 py-2.5 flex items-center justify-between gap-3 pt-safe">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
+          <lucide-icon [img]="Plane" class="w-4 h-4"></lucide-icon>
         </div>
-        <div class="text-sm opacity-60">
-          Track and manage all your adventures
+        <div class="flex items-center gap-2 min-w-0">
+          <h1 class="text-lg font-bold tracking-tight truncate">My Trips</h1>
+          @if (isGuest) {
+            <span class="badge badge-warning badge-xs font-semibold">Guest</span>
+          }
         </div>
       </div>
 
-      <!-- HEADER BUTTONS -->
-      <div class="flex flex-wrap gap-2">
-
+      <div class="flex items-center gap-1 flex-shrink-0">
         <app-theme-switcher/>
-
-        @if (isGuest) {
-          <button
-            (click)="linkWithGoogle()"
-            [disabled]="isLinkingGoogle()"
-            class="btn btn-outline btn-sm gap-2">
-            @if (isLinkingGoogle()) {
-              <span class="loading loading-spinner loading-xs"></span>
-            } @else {
-              <svg class="w-3.5 h-3.5" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
-                <path d="M24 9.5c3.14 0 5.95 1.08 8.17 2.86l6.08-6.08C34.46 3.39 29.5 1.5 24 1.5 14.82 1.5 7.01 7.1 3.64 15.02l7.08 5.5C12.4 14.48 17.73 9.5 24 9.5z" fill="#EA4335"/>
-                <path d="M46.1 24.5c0-1.64-.15-3.22-.42-4.75H24v9h12.42c-.54 2.9-2.18 5.36-4.64 7.01l7.19 5.58C43.18 37.3 46.1 31.36 46.1 24.5z" fill="#4285F4"/>
-                <path d="M10.72 28.52A14.6 14.6 0 0 1 9.5 24c0-1.57.27-3.09.72-4.52l-7.08-5.5A22.47 22.47 0 0 0 1.5 24c0 3.61.87 7.02 2.64 10.02l6.58-5.5z" fill="#FBBC05"/>
-                <path d="M24 46.5c5.5 0 10.12-1.82 13.5-4.96l-7.19-5.58c-1.82 1.22-4.15 1.94-6.31 1.94-6.27 0-11.6-4.98-13.28-11.38l-6.58 5.5C7.01 40.9 14.82 46.5 24 46.5z" fill="#34A853"/>
-              </svg>
-            }
-            <span class="hidden sm:inline text-xs">Link Google</span>
-          </button>
-        }
-
-        <!-- UPI Button + timed nudge popover -->
-        <div class="relative">
-          <button
-            (click)="showUpiModal.set(true); dismissNudge()"
-            [class.btn-ghost]="!!currentUser().upiId"
-            [class.btn-warning]="!currentUser().upiId"
-            class="btn btn-sm gap-2">
-            <lucide-icon [img]="Wallet" class="w-4 h-4"></lucide-icon>
-            <span class="hidden sm:inline text-xs capitalize">{{ currentUser().upiId ? 'My UPI' : 'Add UPI' }}</span>
-          </button>
-
-          <!-- Timed nudge — auto hides after 5s -->
-          @if (showUpiNudge()) {
-            <div class="absolute top-11 z-50 w-56
-              right-0 sm:right-0 max-sm:left-0
-              bg-warning text-warning-content rounded-box p-3 shadow-lg">
-
-              <!-- Arrow: left on mobile, right on desktop -->
-              <div class="absolute -top-1.5 w-3 h-3 bg-warning rotate-45 rounded-sm
-                max-sm:left-4 sm:right-4"></div>
-
-              <div class="flex items-start justify-between gap-2">
-                <div>
-                  <p class="text-xs font-semibold">Add your UPI ID</p>
-                  <p class="text-xs opacity-80 mt-0.5 leading-relaxed">
-                    So others can pay you directly from the app
-                  </p>
-                </div>
-                <button
-                  (click)="dismissNudge()"
-                  class="opacity-60 hover:opacity-100 transition flex-shrink-0 mt-0.5">
-                  <lucide-icon [img]="X" class="w-3.5 h-3.5"></lucide-icon>
-                </button>
-              </div>
-
-              <!-- Shrinking progress bar -->
-              <div class="mt-2 h-0.5 bg-warning-content/20 rounded-full overflow-hidden">
-                <div class="h-full bg-warning-content/50 rounded-full nudge-progress"></div>
-              </div>
-
-            </div>
-          }
-        </div>
-
-        <button
-          class="btn btn-primary btn-sm gap-2"
-          onclick="create_trip_modal.showModal()">
-          <lucide-icon [img]="Plus" class="w-4 h-4"></lucide-icon>
-          Add Trip
-        </button>
-
-        <button
-          class="btn btn-outline btn-sm gap-2"
-          onclick="join_trip_modal.showModal()">
-          <lucide-icon [img]="Link" class="w-4 h-4"></lucide-icon>
-          Join Trip
-        </button>
-
-        @if (!existingDemoTrip) {
-          <button
-            (click)="openOrCreateDemoTrip()"
-            [disabled]="isCreatingDemo()"
-            class="btn btn-ghost btn-sm gap-1.5 text-info">
-            @if (isCreatingDemo()) {
-              <span class="loading loading-spinner loading-xs"></span>
-            } @else {
-              <lucide-icon [img]="Sparkles" class="w-4 h-4"></lucide-icon>
-            }
-            <span class="hidden sm:inline text-xs">Sample Trip</span>
-          </button>
-        }
 
         <button
           (click)="openProfile()"
           [title]="currentUser().name || 'Profile'"
-          class="btn btn-ghost btn-sm btn-circle p-0 overflow-hidden border border-base-300">
+          class="btn btn-ghost btn-sm btn-circle p-0 overflow-hidden ring-1 ring-base-300">
           @if (currentUser().photoURL) {
             <img
               [src]="currentUser().photoURL"
@@ -131,14 +36,239 @@
         </button>
 
         <button
-          class="btn btn-ghost btn-sm"
-          onclick="logout_modal.showModal()">
+          class="btn btn-ghost btn-sm btn-circle"
+          onclick="logout_modal.showModal()"
+          title="Logout">
           <lucide-icon [img]="LogOut" class="w-4 h-4 text-error"></lucide-icon>
         </button>
+      </div>
+    </header>
 
+    <!-- Main Content Padding Wrapper -->
+    <div class="px-3.5 pt-4 md:px-0 md:pt-0">
+
+      <!-- ── MOBILE HERO & ACTIONS (< md) ────────────────────────────────── -->
+      <div class="md:hidden space-y-3 mb-5">
+        <p class="text-xs opacity-60">
+          @if (firstName) {
+            Welcome back, <span class="font-medium opacity-100">{{ firstName }}</span> — track &amp; split your group adventures
+          } @else {
+            Track and manage all your adventures
+          }
+        </p>
+
+        <!-- Primary 2-col CTA pair -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <button
+            class="btn btn-primary h-10 min-h-10 gap-2 w-full shadow-sm"
+            onclick="create_trip_modal.showModal()">
+            <lucide-icon [img]="Plus" class="w-4 h-4"></lucide-icon>
+            Add Trip
+          </button>
+
+          <button
+            class="btn bg-base-100 border border-base-300 hover:bg-base-200 h-10 min-h-10 gap-2 w-full"
+            onclick="join_trip_modal.showModal()">
+            <lucide-icon [img]="Link" class="w-4 h-4"></lucide-icon>
+            Join Trip
+          </button>
+        </div>
+
+        <!-- Unified horizontal pill strip -->
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          <button
+            (click)="showUpiModal.set(true); dismissNudge()"
+            class="inline-flex items-center gap-1.5 rounded-full bg-base-100 border border-base-300 px-3 py-1.5 text-xs font-medium flex-shrink-0 active:bg-base-200 transition">
+            @if (!currentUser().upiId) {
+              <span class="w-2 h-2 rounded-full bg-warning"></span>
+            }
+            <lucide-icon [img]="Wallet" class="w-3.5 h-3.5 opacity-75"></lucide-icon>
+            <span>{{ currentUser().upiId ? 'My UPI' : 'Add UPI' }}</span>
+          </button>
+
+          @if (isGuest) {
+            <button
+              (click)="linkWithGoogle()"
+              [disabled]="isLinkingGoogle()"
+              class="inline-flex items-center gap-1.5 rounded-full bg-base-100 border border-base-300 px-3 py-1.5 text-xs font-medium flex-shrink-0 active:bg-base-200 transition disabled:opacity-50">
+              @if (isLinkingGoogle()) {
+                <span class="loading loading-spinner loading-xs"></span>
+              } @else {
+                <svg class="w-3.5 h-3.5" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M24 9.5c3.14 0 5.95 1.08 8.17 2.86l6.08-6.08C34.46 3.39 29.5 1.5 24 1.5 14.82 1.5 7.01 7.1 3.64 15.02l7.08 5.5C12.4 14.48 17.73 9.5 24 9.5z" fill="#EA4335"/>
+                  <path d="M46.1 24.5c0-1.64-.15-3.22-.42-4.75H24v9h12.42c-.54 2.9-2.18 5.36-4.64 7.01l7.19 5.58C43.18 37.3 46.1 31.36 46.1 24.5z" fill="#4285F4"/>
+                  <path d="M10.72 28.52A14.6 14.6 0 0 1 9.5 24c0-1.57.27-3.09.72-4.52l-7.08-5.5A22.47 22.47 0 0 0 1.5 24c0 3.61.87 7.02 2.64 10.02l6.58-5.5z" fill="#FBBC05"/>
+                  <path d="M24 46.5c5.5 0 10.12-1.82 13.5-4.96l-7.19-5.58c-1.82 1.22-4.15 1.94-6.31 1.94-6.27 0-11.6-4.98-13.28-11.38l-6.58 5.5C7.01 40.9 14.82 46.5 24 46.5z" fill="#34A853"/>
+                </svg>
+              }
+              <span>Link Google</span>
+            </button>
+          }
+
+          @if (!existingDemoTrip) {
+            <button
+              (click)="openOrCreateDemoTrip()"
+              [disabled]="isCreatingDemo()"
+              class="inline-flex items-center gap-1.5 rounded-full bg-base-100 border border-base-300 px-3 py-1.5 text-xs font-medium text-info flex-shrink-0 active:bg-base-200 transition disabled:opacity-50">
+              @if (isCreatingDemo()) {
+                <span class="loading loading-spinner loading-xs"></span>
+              } @else {
+                <lucide-icon [img]="Sparkles" class="w-3.5 h-3.5"></lucide-icon>
+              }
+              <span>Sample Trip</span>
+            </button>
+          }
+        </div>
+
+        <!-- Inline non-overlapping UPI nudge -->
+        @if (showUpiNudge()) {
+          <div class="bg-warning/15 border border-warning/30 rounded-box p-3 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-xs">
+                <p class="font-semibold text-warning-content/90 dark:text-warning">Add your UPI ID</p>
+                <p class="opacity-75 mt-0.5 leading-snug">
+                  So friends can pay you directly with QR or UPI apps.
+                </p>
+              </div>
+              <button
+                (click)="dismissNudge()"
+                class="btn btn-ghost btn-xs btn-circle flex-shrink-0">
+                <lucide-icon [img]="X" class="w-3.5 h-3.5"></lucide-icon>
+              </button>
+            </div>
+            <div class="h-0.5 bg-warning/25 rounded-full overflow-hidden">
+              <div class="h-full bg-warning rounded-full nudge-progress"></div>
+            </div>
+          </div>
+        }
       </div>
 
-    </div>
+      <!-- ── DESKTOP HEADER (>= md) ──────────────────────────────────────── -->
+      <div class="hidden md:flex items-center justify-between gap-6 mb-10">
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+              <lucide-icon [img]="Plane" class="w-5 h-5"></lucide-icon>
+            </div>
+            <h1 class="text-2xl font-semibold tracking-tight">My Trips</h1>
+            @if (isGuest) {
+              <span class="badge badge-warning badge-sm font-medium">Guest</span>
+            }
+          </div>
+          <div class="text-sm opacity-60">
+            Track and manage all your adventures
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <app-theme-switcher/>
+
+          @if (isGuest) {
+            <button
+              (click)="linkWithGoogle()"
+              [disabled]="isLinkingGoogle()"
+              class="btn btn-outline btn-sm gap-2">
+              @if (isLinkingGoogle()) {
+                <span class="loading loading-spinner loading-xs"></span>
+              } @else {
+                <svg class="w-3.5 h-3.5" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M24 9.5c3.14 0 5.95 1.08 8.17 2.86l6.08-6.08C34.46 3.39 29.5 1.5 24 1.5 14.82 1.5 7.01 7.1 3.64 15.02l7.08 5.5C12.4 14.48 17.73 9.5 24 9.5z" fill="#EA4335"/>
+                  <path d="M46.1 24.5c0-1.64-.15-3.22-.42-4.75H24v9h12.42c-.54 2.9-2.18 5.36-4.64 7.01l7.19 5.58C43.18 37.3 46.1 31.36 46.1 24.5z" fill="#4285F4"/>
+                  <path d="M10.72 28.52A14.6 14.6 0 0 1 9.5 24c0-1.57.27-3.09.72-4.52l-7.08-5.5A22.47 22.47 0 0 0 1.5 24c0 3.61.87 7.02 2.64 10.02l6.58-5.5z" fill="#FBBC05"/>
+                  <path d="M24 46.5c5.5 0 10.12-1.82 13.5-4.96l-7.19-5.58c-1.82 1.22-4.15 1.94-6.31 1.94-6.27 0-11.6-4.98-13.28-11.38l-6.58 5.5C7.01 40.9 14.82 46.5 24 46.5z" fill="#34A853"/>
+                </svg>
+              }
+              <span class="text-xs">Link Google</span>
+            </button>
+          }
+
+          <!-- UPI Button + timed nudge popover (desktop) -->
+          <div class="relative">
+            <button
+              (click)="showUpiModal.set(true); dismissNudge()"
+              [class.btn-ghost]="!!currentUser().upiId"
+              [class.btn-warning]="!currentUser().upiId"
+              class="btn btn-sm gap-2">
+              <lucide-icon [img]="Wallet" class="w-4 h-4"></lucide-icon>
+              <span class="text-xs capitalize">{{ currentUser().upiId ? 'My UPI' : 'Add UPI' }}</span>
+            </button>
+
+            @if (showUpiNudge()) {
+              <div class="absolute top-11 right-0 z-50 w-56 bg-warning text-warning-content rounded-box p-3 shadow-lg">
+                <div class="absolute -top-1.5 right-4 w-3 h-3 bg-warning rotate-45 rounded-sm"></div>
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <p class="text-xs font-semibold">Add your UPI ID</p>
+                    <p class="text-xs opacity-80 mt-0.5 leading-relaxed">
+                      So others can pay you directly from the app
+                    </p>
+                  </div>
+                  <button
+                    (click)="dismissNudge()"
+                    class="opacity-60 hover:opacity-100 transition flex-shrink-0 mt-0.5">
+                    <lucide-icon [img]="X" class="w-3.5 h-3.5"></lucide-icon>
+                  </button>
+                </div>
+                <div class="mt-2 h-0.5 bg-warning-content/20 rounded-full overflow-hidden">
+                  <div class="h-full bg-warning-content/50 rounded-full nudge-progress"></div>
+                </div>
+              </div>
+            }
+          </div>
+
+          <button
+            class="btn btn-primary btn-sm gap-2"
+            onclick="create_trip_modal.showModal()">
+            <lucide-icon [img]="Plus" class="w-4 h-4"></lucide-icon>
+            Add Trip
+          </button>
+
+          <button
+            class="btn btn-outline btn-sm gap-2"
+            onclick="join_trip_modal.showModal()">
+            <lucide-icon [img]="Link" class="w-4 h-4"></lucide-icon>
+            Join Trip
+          </button>
+
+          @if (!existingDemoTrip) {
+            <button
+              (click)="openOrCreateDemoTrip()"
+              [disabled]="isCreatingDemo()"
+              class="btn btn-ghost btn-sm gap-1.5 text-info">
+              @if (isCreatingDemo()) {
+                <span class="loading loading-spinner loading-xs"></span>
+              } @else {
+                <lucide-icon [img]="Sparkles" class="w-4 h-4"></lucide-icon>
+              }
+              <span class="text-xs">Sample Trip</span>
+            </button>
+          }
+
+          <button
+            (click)="openProfile()"
+            [title]="currentUser().name || 'Profile'"
+            class="btn btn-ghost btn-sm btn-circle p-0 overflow-hidden ring-1 ring-base-300">
+            @if (currentUser().photoURL) {
+              <img
+                [src]="currentUser().photoURL"
+                [alt]="currentUser().name || 'Profile'"
+                class="w-8 h-8 object-cover rounded-full"
+                referrerpolicy="no-referrer" />
+            } @else {
+              <span class="w-8 h-8 rounded-full bg-primary/15 text-primary text-xs font-semibold flex items-center justify-center">
+                {{ currentUser().name?.charAt(0)?.toUpperCase() || '?' }}
+              </span>
+            }
+          </button>
+
+          <button
+            class="btn btn-ghost btn-sm btn-circle"
+            onclick="logout_modal.showModal()"
+            title="Logout">
+            <lucide-icon [img]="LogOut" class="w-4 h-4 text-error"></lucide-icon>
+          </button>
+        </div>
+      </div>
 
     <!-- ACCOUNT LINKING FEEDBACK -->
     @if (linkSuccess()) {
@@ -302,11 +432,12 @@
 
     }
 
+    </div>
   </div>
 </div>
 
 <!-- ADD NEW TRIP MODAL -->
-<dialog class="modal" id="create_trip_modal">
+<dialog class="modal modal-bottom sm:modal-middle" id="create_trip_modal">
   <div class="modal-box w-full max-w-xl">
 
     <h3 class="font-semibold text-lg mb-6 flex items-center gap-2">
@@ -372,7 +503,7 @@
 </dialog>
 
 <!-- JOIN TRIP MODAL -->
-<dialog class="modal" id="join_trip_modal">
+<dialog class="modal modal-bottom sm:modal-middle" id="join_trip_modal">
   <div class="modal-box w-full max-w-xl">
 
     <h3 class="font-semibold text-lg mb-6 flex items-center gap-2">
@@ -404,7 +535,7 @@
 </dialog>
 
 <!-- LOGOUT MODAL -->
-<dialog class="modal" id="logout_modal">
+<dialog class="modal modal-bottom sm:modal-middle" id="logout_modal">
   <div class="modal-box">
     @if (isGuest) {
       <h3 class="font-semibold text-lg mb-2 flex items-center gap-2 text-warning">
@@ -450,7 +581,7 @@
 </dialog>
 
 <!-- DELETE TRIP MODAL -->
-<dialog class="modal" id="delete_trip_modal">
+<dialog class="modal modal-bottom sm:modal-middle" id="delete_trip_modal">
   <div class="modal-box">
     <h3 class="font-semibold text-lg mb-4">Are you sure you want to delete?</h3>
     <div class="modal-action">
@@ -471,7 +602,7 @@
 
 <!-- UPI ID MODAL -->
 @if (showUpiModal()) {
-  <dialog class="modal modal-open">
+  <dialog class="modal modal-bottom sm:modal-middle modal-open">
     <div class="modal-box max-w-sm">
 
       <div class="flex items-center justify-between mb-5">

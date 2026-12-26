@@ -115,6 +115,10 @@ export class Dashboard implements OnInit, OnDestroy {
     return !!this.currentUser()?.isGuest;
   }
 
+  get firstName(): string {
+    return this.currentUser()?.name?.trim().split(' ')[0] || '';
+  }
+
   get existingDemoTrip(): Trip | undefined {
     return this.myTrips().find(t => !!t.isDemo);
   }

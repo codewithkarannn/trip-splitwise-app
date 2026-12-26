@@ -1,23 +1,23 @@
 <!-- STAT CARDS -->
-<div class="flex gap-4">
+<div class="grid grid-cols-2 gap-2.5 sm:gap-4">
 
   <!-- You Owe -->
   <div
     (click)="(totalOwed() > 0 || canceledPairs().length > 0) && openModal('owe')"
     [class.cursor-pointer]="totalOwed() > 0 || canceledPairs().length > 0"
-    class="stat bg-base-100 shadow rounded-box"
+    class="stat bg-base-100 shadow rounded-box p-3 sm:p-5 min-w-0"
   >
-    <div class="stat-title text-xs">You Owe</div>
-    <div class="stat-value text-error text-3xl">
+    <div class="stat-title text-[11px] sm:text-xs">You Owe</div>
+    <div class="stat-value text-error text-xl sm:text-3xl whitespace-nowrap">
       ₹ {{ totalOwed() | number:'1.0-0' }}
     </div>
-    <div class="stat-desc text-xs mt-1">
+    <div class="stat-desc text-[10px] sm:text-xs mt-1 truncate">
       @if (totalOwed() > 0) {
-        Tap to see exact math
+        Tap for math
       } @else if (canceledPairs().length > 0) {
-        Settled · Tap to view offsets
+        Settled · Offsets
       } @else {
-        You're all settled! 🎉
+        All settled! 🎉
       }
     </div>
   </div>
@@ -26,17 +26,17 @@
   <div
     (click)="(totalOwedToMe() > 0 || canceledPairs().length > 0) && openModal('owed')"
     [class.cursor-pointer]="totalOwedToMe() > 0 || canceledPairs().length > 0"
-    class="stat bg-base-100 shadow rounded-box"
+    class="stat bg-base-100 shadow rounded-box p-3 sm:p-5 min-w-0"
   >
-    <div class="stat-title text-xs">Owed to You</div>
-    <div class="stat-value text-success text-3xl">
+    <div class="stat-title text-[11px] sm:text-xs">Owed to You</div>
+    <div class="stat-value text-success text-xl sm:text-3xl whitespace-nowrap">
       ₹ {{ totalOwedToMe() | number:'1.0-0' }}
     </div>
-    <div class="stat-desc text-xs mt-1">
+    <div class="stat-desc text-[10px] sm:text-xs mt-1 truncate">
       @if (totalOwedToMe() > 0) {
-        Tap to see exact math
+        Tap for math
       } @else if (canceledPairs().length > 0) {
-        Settled · Tap to view offsets
+        Settled · Offsets
       } @else {
         Nothing pending
       }
@@ -47,7 +47,7 @@
 
 
 <!-- BREAKDOWN MODAL -->
-<dialog [class.modal-open]="showModal() !== null" class="modal">
+<dialog [class.modal-open]="showModal() !== null" class="modal modal-bottom sm:modal-middle">
   <div class="modal-box max-w-md max-h-[85vh] overflow-y-auto">
 
     <div class="flex items-center justify-between mb-4">

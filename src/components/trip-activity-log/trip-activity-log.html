@@ -11,7 +11,47 @@
     </div>
 
     @if (memberSummaries().length > 0) {
-      <div class="overflow-x-auto">
+      <!-- Mobile stacked member ledger cards -->
+      <div class="sm:hidden divide-y divide-base-200">
+        @for (row of memberSummaries(); track row.userId) {
+          @let user = getUser(row.userId);
+          <button
+            type="button"
+            (click)="filterUserId.set(filterUserId() === row.userId ? '' : row.userId)"
+            [class.bg-primary/5]="filterUserId() === row.userId"
+            class="w-full text-left p-3.5 flex items-center justify-between gap-3 active:bg-base-200 transition"
+          >
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-full overflow-hidden bg-base-300 flex items-center justify-center text-xs font-semibold flex-shrink-0">
+                @if (user?.photoURL) {
+                  <img [src]="user!.photoURL" [alt]="user!.name" class="w-full h-full object-cover" referrerpolicy="no-referrer"/>
+                } @else {
+                  {{ getDisplayName(row.userId).charAt(0).toUpperCase() }}
+                }
+              </div>
+              <div class="min-w-0">
+                <p class="font-medium text-xs truncate">{{ getDisplayName(row.userId) }}</p>
+                <p class="text-[11px] opacity-60">
+                  Paid ₹{{ row.totalPaid | number:'1.0-0' }} · Share ₹{{ row.totalShare | number:'1.0-0' }}
+                </p>
+              </div>
+            </div>
+            <div class="text-right flex-shrink-0">
+              @if (row.netPending > 0) {
+                <span class="text-success font-semibold text-xs">+₹{{ row.netPending | number:'1.0-0' }}</span>
+              } @else if (row.netPending < 0) {
+                <span class="text-error font-semibold text-xs">−₹{{ (-row.netPending) | number:'1.0-0' }}</span>
+              } @else {
+                <span class="badge badge-success badge-soft badge-xs">Settled</span>
+              }
+              <p class="text-[10px] opacity-50 mt-0.5">{{ row.expenseCount }} {{ row.expenseCount === 1 ? 'bill' : 'bills' }}</p>
+            </div>
+          </button>
+        }
+      </div>
+
+      <!-- Desktop ledger table -->
+      <div class="hidden sm:block overflow-x-auto">
         <table class="table table-sm">
           <thead>
             <tr class="text-[11px] uppercase opacity-60">
@@ -84,39 +124,41 @@
   </div>
 
   <!-- FILTER BAR -->
-  <div class="flex flex-wrap items-center gap-3">
-    <div class="join">
-      @for (opt of [
-        {label: 'All', value: 'all'},
-        {label: 'Expenses', value: 'expense'},
-        {label: 'Payments', value: 'settlement'}
-      ]; track opt.value) {
-        <button
-          type="button"
-          (click)="filterType.set($any(opt.value))"
-          [class.btn-primary]="filterType() === opt.value"
-          [class.btn-ghost]="filterType() !== opt.value"
-          class="btn btn-xs join-item border border-base-300"
-        >
-          {{ opt.label }}
-        </button>
-      }
+  <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3">
+    <div class="flex items-center justify-between gap-2 w-full sm:w-auto">
+      <div class="join">
+        @for (opt of [
+          {label: 'All', value: 'all'},
+          {label: 'Expenses', value: 'expense'},
+          {label: 'Payments', value: 'settlement'}
+        ]; track opt.value) {
+          <button
+            type="button"
+            (click)="filterType.set($any(opt.value))"
+            [class.btn-primary]="filterType() === opt.value"
+            [class.btn-ghost]="filterType() !== opt.value"
+            class="btn btn-xs join-item border border-base-300"
+          >
+            {{ opt.label }}
+          </button>
+        }
+      </div>
+
+      <select
+        (change)="filterUserId.set($any($event.target).value)"
+        [value]="filterUserId()"
+        class="select select-bordered select-xs"
+      >
+        <option value="">Everyone</option>
+        @for (user of users(); track user.uid) {
+          <option [value]="user.uid">
+            {{ user.uid === currentUser().uid ? 'You' : user.name }}
+          </option>
+        }
+      </select>
     </div>
 
-    <select
-      (change)="filterUserId.set($any($event.target).value)"
-      [value]="filterUserId()"
-      class="select select-bordered select-xs"
-    >
-      <option value="">Everyone</option>
-      @for (user of users(); track user.uid) {
-        <option [value]="user.uid">
-          {{ user.uid === currentUser().uid ? 'You' : user.name }}
-        </option>
-      }
-    </select>
-
-    <label class="input input-bordered input-xs flex items-center gap-1.5 flex-1 min-w-[160px] max-w-xs ml-auto">
+    <label class="input input-bordered input-sm sm:input-xs flex items-center gap-1.5 w-full sm:flex-1 sm:max-w-xs sm:ml-auto">
       <lucide-icon [img]="Search" class="w-3.5 h-3.5 opacity-50"></lucide-icon>
       <input
         type="text"

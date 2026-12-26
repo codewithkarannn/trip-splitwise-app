@@ -1,4 +1,4 @@
-<div class="min-h-screen bg-base-200 py-8 px-4">
+<div class="min-h-screen bg-base-200 py-4 sm:py-8 px-3 sm:px-4 pb-24 md:pb-8">
   <div class="max-w-6xl mx-auto">
 
     <!-- DEMO BANNER -->
@@ -26,21 +26,44 @@
     }
 
     <!-- HEADER -->
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-6 mb-8">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 md:gap-6 mb-5 sm:mb-8">
 
-      <div class="space-y-2">
+      <div class="space-y-1.5 sm:space-y-2 min-w-0">
 
-        <button
-          (click)="goBack()"
-          class="flex items-center gap-1 text-sm opacity-60 hover:opacity-100 hover:text-primary transition mb-1"
-        >
-          <lucide-icon [img]="ArrowLeft" class="w-4 h-4"></lucide-icon>
-          Back to Trips
-        </button>
-        <div class="flex items-center gap-3 flex-wrap">
-          <lucide-icon [img]="Receipt" class="w-5 h-5 text-primary"></lucide-icon>
+        <div class="flex items-center justify-between gap-2">
+          <button
+            (click)="goBack()"
+            class="flex items-center gap-1 text-sm opacity-70 hover:opacity-100 hover:text-primary transition"
+          >
+            <lucide-icon [img]="ArrowLeft" class="w-4 h-4"></lucide-icon>
+            Back to Trips
+          </button>
 
-          <h1 class="text-2xl font-semibold tracking-tight">
+          <!-- Mobile compact header icons -->
+          <div class="flex items-center gap-1 md:hidden">
+            @if (!tripDetails().isDemo && tripDetails().shareCode) {
+              <button
+                (click)="showInviteModal.set(true)"
+                class="btn btn-ghost btn-sm btn-circle text-primary"
+                title="Invite friends"
+              >
+                <lucide-icon [img]="UserPlus" class="w-4 h-4"></lucide-icon>
+              </button>
+            }
+            <button
+              (click)="openShareModal()"
+              class="btn btn-ghost btn-sm btn-circle"
+              title="Share summary on WhatsApp"
+            >
+              <lucide-icon [img]="Share2" class="w-4 h-4"></lucide-icon>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <lucide-icon [img]="Receipt" class="w-5 h-5 text-primary flex-shrink-0"></lucide-icon>
+
+          <h1 class="text-xl sm:text-2xl font-semibold tracking-tight truncate">
             {{ tripDetails().name }}
           </h1>
 
@@ -49,48 +72,48 @@
           }
         </div>
 
-        <div class="flex items-center gap-5 text-sm opacity-70 flex-wrap">
+        <div class="flex items-center gap-4 text-xs sm:text-sm opacity-70 flex-wrap">
 
           <button
             class="flex items-center gap-1 hover:text-primary transition"
             onclick="members_modal.showModal()"
           >
-            <lucide-icon [img]="Users" class="w-4 h-4"></lucide-icon>
+            <lucide-icon [img]="Users" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></lucide-icon>
             {{ connectedUserDetails().length || tripDetails().members?.length || 0 }} members
           </button>
 
           <div class="flex items-center gap-1">
-            <lucide-icon [img]="Calendar" class="w-4 h-4"></lucide-icon>
+            <lucide-icon [img]="Calendar" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></lucide-icon>
             {{ parseDateValue(tripDetails().tripDate) | date:'mediumDate' }}
           </div>
 
-        </div>
+          @if (!tripDetails().isDemo && tripDetails().shareCode) {
+            <div class="flex items-center gap-1.5">
+              <span>Code: <span class="font-mono font-semibold">{{ tripDetails().shareCode }}</span></span>
+              <button
+                (click)="showInviteModal.set(true)"
+                class="hidden md:inline-flex btn btn-xs btn-ghost text-primary gap-1"
+                title="Send invite message"
+              >
+                <lucide-icon [img]="UserPlus" class="w-3.5 h-3.5"></lucide-icon>
+                Invite
+              </button>
+            </div>
+          }
 
-        @if (!tripDetails().isDemo && tripDetails().shareCode) {
-          <div class="flex items-center gap-2 text-xs opacity-70 flex-wrap">
-            <span>Share Code: <span class="font-mono font-medium">{{ tripDetails().shareCode }}</span></span>
-            <button
-              (click)="showInviteModal.set(true)"
-              class="btn btn-xs btn-ghost text-primary gap-1"
-              title="Send invite message"
-            >
-              <lucide-icon [img]="UserPlus" class="w-3.5 h-3.5"></lucide-icon>
-              Invite
-            </button>
-          </div>
-        }
+        </div>
 
       </div>
 
-      <div class="flex items-center gap-2 flex-wrap">
+      <!-- Desktop header action buttons (mobile uses header Share icon + sticky FAB) -->
+      <div class="hidden md:flex items-center gap-2 flex-wrap">
         <button
           (click)="openShareModal()"
           class="btn btn-outline btn-sm gap-2"
           title="Share summary on WhatsApp"
         >
           <lucide-icon [img]="Share2" class="w-4 h-4"></lucide-icon>
-          <span class="sm:hidden">Share</span>
-          <span class="hidden sm:inline">Share Summary</span>
+          <span>Share Summary</span>
         </button>
 
         <button
@@ -105,13 +128,13 @@
     </div>
 
     <!-- STATS -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 mb-4 sm:mb-6">
 
-      <div class="stat bg-base-100 shadow rounded-box">
+      <div class="stat bg-base-100 shadow rounded-box p-3.5 sm:p-5">
         <div class="stat-title text-xs">Your Total Trip Expense</div>
 
-        <div class="stat-value text-primary text-3xl">
-          ₹ {{ totalExpense() | number:'1.0-0' }} <span class="text-xl">({{ tripExpenses().length }})</span>
+        <div class="stat-value text-primary text-2xl sm:text-3xl whitespace-nowrap">
+          ₹ {{ totalExpense() | number:'1.0-0' }} <span class="text-base sm:text-xl opacity-70">({{ tripExpenses().length }})</span>
         </div>
       </div>
 
@@ -134,7 +157,7 @@
 
     <!-- CATEGORY BREAKDOWN CHIPS -->
     @if (categoryTotals().length > 0) {
-      <div class="flex items-center gap-2 overflow-x-auto pb-2 mb-6">
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 mb-4 sm:mb-6">
         <span class="text-xs opacity-50 font-medium flex-shrink-0 mr-1">Spend:</span>
         @for (item of categoryTotals(); track item.category) {
           @let meta = getCategoryMeta(item.category);
@@ -152,45 +175,57 @@
       </div>
     }
 
-    <!-- VIEW TABS: My Expenses | All Expenses | Activity Log -->
-    <div class="tabs tabs-boxed bg-base-100 border border-base-200 p-1 mb-6 w-fit max-w-full overflow-x-auto flex-nowrap">
+    <!-- VIEW TABS: single row on mobile (Mine | All | Log | Plan), full labels on desktop -->
+    <div class="grid grid-cols-4 sm:inline-flex w-full sm:w-fit bg-base-100 border border-base-200 rounded-box p-1 mb-5 sm:mb-6 gap-1">
       <button
         type="button"
         (click)="activeView.set('mine')"
-        [class.tab-active]="activeView() === 'mine'"
-        class="tab tab-sm gap-1.5 whitespace-nowrap"
+        [class.bg-primary]="activeView() === 'mine'"
+        [class.text-primary-content]="activeView() === 'mine'"
+        [class.hover:bg-base-200]="activeView() !== 'mine'"
+        class="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 py-1.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-medium transition cursor-pointer"
       >
-        <lucide-icon [img]="Receipt" class="w-3.5 h-3.5"></lucide-icon>
-        My Expenses
-        <span class="badge badge-xs badge-ghost">{{ tripExpenses().length }}</span>
+        <lucide-icon [img]="Receipt" class="w-4 h-4 sm:w-3.5 sm:h-3.5"></lucide-icon>
+        <span class="sm:hidden">Mine</span>
+        <span class="hidden sm:inline">My Expenses</span>
+        <span class="hidden sm:inline badge badge-xs badge-ghost">{{ tripExpenses().length }}</span>
       </button>
       <button
         type="button"
         (click)="activeView.set('all')"
-        [class.tab-active]="activeView() === 'all'"
-        class="tab tab-sm gap-1.5 whitespace-nowrap"
+        [class.bg-primary]="activeView() === 'all'"
+        [class.text-primary-content]="activeView() === 'all'"
+        [class.hover:bg-base-200]="activeView() !== 'all'"
+        class="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 py-1.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-medium transition cursor-pointer"
       >
-        <lucide-icon [img]="Users" class="w-3.5 h-3.5"></lucide-icon>
-        All Expenses
-        <span class="badge badge-xs badge-ghost">{{ allTripExpenses().length }}</span>
+        <lucide-icon [img]="Users" class="w-4 h-4 sm:w-3.5 sm:h-3.5"></lucide-icon>
+        <span class="sm:hidden">All</span>
+        <span class="hidden sm:inline">All Expenses</span>
+        <span class="hidden sm:inline badge badge-xs badge-ghost">{{ allTripExpenses().length }}</span>
       </button>
       <button
         type="button"
         (click)="activeView.set('log')"
-        [class.tab-active]="activeView() === 'log'"
-        class="tab tab-sm gap-1.5 whitespace-nowrap"
+        [class.bg-primary]="activeView() === 'log'"
+        [class.text-primary-content]="activeView() === 'log'"
+        [class.hover:bg-base-200]="activeView() !== 'log'"
+        class="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 py-1.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-medium transition cursor-pointer"
       >
-        <lucide-icon [img]="History" class="w-3.5 h-3.5"></lucide-icon>
-        Activity Log
+        <lucide-icon [img]="History" class="w-4 h-4 sm:w-3.5 sm:h-3.5"></lucide-icon>
+        <span class="sm:hidden">Log</span>
+        <span class="hidden sm:inline">Activity Log</span>
       </button>
       <button
         type="button"
         (click)="activeView.set('planner')"
-        [class.tab-active]="activeView() === 'planner'"
-        class="tab tab-sm gap-1.5 whitespace-nowrap"
+        [class.bg-primary]="activeView() === 'planner'"
+        [class.text-primary-content]="activeView() === 'planner'"
+        [class.hover:bg-base-200]="activeView() !== 'planner'"
+        class="flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 py-1.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-medium transition cursor-pointer"
       >
-        <lucide-icon [img]="CalendarDays" class="w-3.5 h-3.5"></lucide-icon>
-        Planner
+        <lucide-icon [img]="CalendarDays" class="w-4 h-4 sm:w-3.5 sm:h-3.5"></lucide-icon>
+        <span class="sm:hidden">Plan</span>
+        <span class="hidden sm:inline">Planner</span>
       </button>
     </div>
 
@@ -676,8 +711,20 @@
   </div>
 </div>
 
+<!-- MOBILE FLOATING ADD EXPENSE FAB -->
+@if (activeView() !== 'planner') {
+  <button
+    type="button"
+    (click)="openAddExpenseModal()"
+    class="md:hidden fixed right-4 bottom-safe-fab z-40 btn btn-primary rounded-full shadow-lg h-12 px-5 gap-2"
+  >
+    <lucide-icon [img]="Plus" class="w-5 h-5"></lucide-icon>
+    Add Expense
+  </button>
+}
+
 <!-- ADD / EDIT EXPENSE MODAL -->
-<dialog class="modal" id="create_expense_modal">
+<dialog class="modal modal-bottom sm:modal-middle" id="create_expense_modal">
 
   <div class="modal-box w-full max-w-xl max-h-[90vh] overflow-y-auto">
 
@@ -944,7 +991,7 @@
 </dialog>
 
 <!-- SHOW ALL USER MODAL -->
-<dialog class="modal" id="members_modal">
+<dialog class="modal modal-bottom sm:modal-middle" id="members_modal">
 
   <div class="modal-box max-w-md">
 
@@ -1012,7 +1059,7 @@
 </dialog>
 
 <!-- DELETE EXPENSE MODAL -->
-<dialog class="modal" id="delete_expense_modal">
+<dialog class="modal modal-bottom sm:modal-middle" id="delete_expense_modal">
   <div class="modal-box">
 
     <h3 class="font-semibold text-lg mb-4">
@@ -1032,7 +1079,7 @@
 </dialog>
 
 <!-- SHOW ALL TRANSACTION USER MODAL -->
-<dialog class="modal" id="transaction_members_modal">
+<dialog class="modal modal-bottom sm:modal-middle" id="transaction_members_modal">
   <div class="modal-box max-w-md">
 
     <!-- Header -->
@@ -1164,7 +1211,7 @@
 
 <!-- WHATSAPP SUMMARY SHARE MODAL -->
 @if (showShareModal()) {
-  <dialog class="modal modal-open">
+  <dialog class="modal modal-bottom sm:modal-middle modal-open">
     <div class="modal-box max-w-md">
       <div class="flex items-center justify-between mb-4">
         <h3 class="font-semibold text-lg flex items-center gap-2">
