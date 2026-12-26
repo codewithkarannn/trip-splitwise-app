@@ -10,7 +10,7 @@
 
     <div class="space-y-3">
 
-      @for (user of connectedUserDetails(); track user.email) {
+      @for (user of connectedUserDetails(); track user.uid) {
 
         <div
           class="flex items-center gap-3 p-3 rounded-lg bg-base-200">
@@ -46,7 +46,11 @@
             }
 
             <p class="text-xs opacity-60">
-              {{ user.email }}
+              @if (user.isGuest || !user.email) {
+                <span class="badge badge-ghost badge-xs">Guest</span>
+              } @else {
+                {{ user.email }}
+              }
             </p>
 
           </div>

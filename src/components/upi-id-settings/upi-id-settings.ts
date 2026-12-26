@@ -76,17 +76,19 @@ export class UpiIdSettings implements OnInit {
 
     try {
       const value = this.upiId().trim().toLowerCase();
+      console.log('Saving UPI ID for uid:', this.currentUser()?.uid, 'value:', value);
 
       await this.upiService.saveUpiId(this.currentUser().uid, value);
 
+      console.log('UPI ID saved successfully!');
       this.saveSuccess.set(true);
       this.isEditing.set(false);
-
       this.saved.emit(value);
 
       setTimeout(() => this.saveSuccess.set(false), 3000);
 
-    } catch {
+    } catch (error) {
+      console.error('Save UPI ID failed:', error); // <-- This will show the real Firebase error
       this.saveError.set('Failed to save. Please try again.');
     } finally {
       this.isSaving.set(false);

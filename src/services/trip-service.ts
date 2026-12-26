@@ -131,7 +131,7 @@ export class TripService {
 
           results.push(
             ...snapshot.docs.map(doc => ({
-              id: doc.id,
+              uid: doc.id,
               ...doc.data()
             }))
           );

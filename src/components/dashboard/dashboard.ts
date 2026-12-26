@@ -1,10 +1,11 @@
-import {Component, inject, Injector, OnDestroy, OnInit, signal, ViewChild} from '@angular/core';
+import {Component, DestroyRef, inject, Injector, OnDestroy, OnInit, signal, ViewChild} from '@angular/core';
 import {AuthService} from '../../services/auth-service';
 import {TripService} from '../../services/trip-service';
 import {FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators} from '@angular/forms';
 import {Trip} from '../../models/trip';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Calendar,
@@ -23,7 +24,7 @@ import {
 } from 'lucide-angular';
 import {DatePipe} from '@angular/common';
 import {Router} from '@angular/router';
-import {toObservable} from '@angular/core/rxjs-interop';
+import {takeUntilDestroyed, toObservable} from '@angular/core/rxjs-interop';
 import {filter, switchMap, take} from 'rxjs';
 import {ThemeSwitcher} from '../theme-switcher/theme-switcher';
 import {AppUser} from '../../models/app-user';
@@ -49,6 +50,7 @@ export class Dashboard implements OnInit, OnDestroy {
   tripService  = inject(TripService);
   authService  = inject(AuthService);
   router       = inject(Router);
+  private destroyRef = inject(DestroyRef);
 
   selectedTripId       = signal<string | null>(null);
   tripName             = '';
@@ -61,24 +63,28 @@ export class Dashboard implements OnInit, OnDestroy {
   userListSelectedTripId = signal<string>('');
   showUpiModal         = signal(false);
   showUpiNudge         = signal(false);
+  isLinkingGoogle      = signal(false);
+  linkError            = signal<string | null>(null);
+  linkSuccess          = signal(false);
 
   @ViewChild('membersModal') membersModal!: UserList;
 
-  protected readonly Plane        = Plane;
-  protected readonly Plus         = Plus;
-  protected readonly Link         = Link;
-  protected readonly LogOut       = LogOut;
-  protected readonly Calendar     = Calendar;
-  protected readonly Trash        = Trash;
-  protected readonly Hash         = Hash;
-  protected readonly ArrowRight   = ArrowRight;
-  protected readonly Users        = Users;
-  protected readonly ArrowLeft    = ArrowLeft;
-  protected readonly AlertCircle  = AlertCircle;
-  protected readonly Copy         = Copy;
-  protected readonly Check        = Check;
-  protected readonly Wallet       = Wallet;
-  protected readonly X            = X;
+  protected readonly Plane         = Plane;
+  protected readonly Plus          = Plus;
+  protected readonly Link          = Link;
+  protected readonly LogOut        = LogOut;
+  protected readonly Calendar      = Calendar;
+  protected readonly Trash         = Trash;
+  protected readonly Hash          = Hash;
+  protected readonly ArrowRight    = ArrowRight;
+  protected readonly Users         = Users;
+  protected readonly ArrowLeft     = ArrowLeft;
+  protected readonly AlertCircle   = AlertCircle;
+  protected readonly AlertTriangle = AlertTriangle;
+  protected readonly Copy          = Copy;
+  protected readonly Check         = Check;
+  protected readonly Wallet        = Wallet;
+  protected readonly X             = X;
 
   private injector = inject(Injector);
   private fb       = inject(FormBuilder);
@@ -87,26 +93,40 @@ export class Dashboard implements OnInit, OnDestroy {
     date: [new Date(), Validators.required]
   });
   private nudgeTimer?: ReturnType<typeof setTimeout>;
+  private linkSuccessTimer?: ReturnType<typeof setTimeout>;
 
   get today(): Date {
     return new Date();
   }
 
+  get isGuest(): boolean {
+    return !!this.currentUser()?.isGuest;
+  }
+
   ngOnInit() {
-    toObservable(this.authService._user, { injector: this.injector }).pipe(
-      filter(user => !!user),
+    const user$ = toObservable(this.authService._user, { injector: this.injector }).pipe(
+      filter((user): user is AppUser => !!user)
+    );
+
+    // Keep currentUser synced so guest -> Google upgrades reflect immediately
+    user$.pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(user => {
+      this.currentUser.set(user);
+    });
+
+    user$.pipe(
       take(1),
       switchMap(user => {
-        this.currentUser.set(user!);
-
         // Show nudge only if user has no UPI ID — auto-hide after 5s
-        if (!user!.upiId) {
+        if (!user.upiId) {
           this.showUpiNudge.set(true);
           this.nudgeTimer = setTimeout(() => this.showUpiNudge.set(false), 5000);
         }
 
         return this.tripService.getMyTrips();
-      })
+      }),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe(trips => {
       this.myTrips.set(trips);
       this.loading.set(false);
@@ -115,6 +135,7 @@ export class Dashboard implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     if (this.nudgeTimer) clearTimeout(this.nudgeTimer);
+    if (this.linkSuccessTimer) clearTimeout(this.linkSuccessTimer);
   }
 
   dismissNudge() {
@@ -139,6 +160,10 @@ export class Dashboard implements OnInit, OnDestroy {
 
   openTrip(tripId?: string) {
     this.router.navigate(['/trip'], { queryParams: { id: tripId } });
+  }
+
+  openProfile() {
+    this.router.navigate(['/profile']);
   }
 
   closeJoinModal() {
@@ -181,6 +206,31 @@ export class Dashboard implements OnInit, OnDestroy {
       this.tripService.deleteTrip(id);
       const modal = document.getElementById('delete_trip_modal') as HTMLDialogElement;
       modal?.close();
+    }
+  }
+
+  async linkWithGoogle() {
+    if (this.isLinkingGoogle()) return;
+    this.linkError.set(null);
+    this.linkSuccess.set(false);
+    this.isLinkingGoogle.set(true);
+
+    try {
+      const updated = await this.authService.linkGuestWithGoogle();
+      this.currentUser.set(updated);
+      this.linkSuccess.set(true);
+
+      const modal = document.getElementById('logout_modal') as HTMLDialogElement;
+      modal?.close();
+
+      if (this.linkSuccessTimer) clearTimeout(this.linkSuccessTimer);
+      this.linkSuccessTimer = setTimeout(() => this.linkSuccess.set(false), 4000);
+    } catch (error: any) {
+      if (error?.code !== 'auth/popup-closed-by-user') {
+        this.linkError.set(error?.message || 'Failed to link Google account. Please try again.');
+      }
+    } finally {
+      this.isLinkingGoogle.set(false);
     }
   }
 

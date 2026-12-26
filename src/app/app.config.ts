@@ -12,7 +12,8 @@ import {initializeApp, provideFirebaseApp} from '@angular/fire/app';
 import {getAuth, provideAuth} from '@angular/fire/auth';
 import {provideHttpClient} from '@angular/common/http';
 import {LogOut, LucideAngularModule, Plane, Trash} from 'lucide-angular';
-import {environment} from '../environments/environment';
+import {environment} from '../environments/environment.development';
+
 
 
 export const appConfig: ApplicationConfig = {

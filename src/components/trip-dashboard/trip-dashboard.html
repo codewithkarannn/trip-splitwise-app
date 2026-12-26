@@ -646,7 +646,11 @@
             }
 
             <p class="text-xs opacity-60">
-              {{ user.email }}
+              @if (user.isGuest || !user.email) {
+                <span class="badge badge-ghost badge-xs">Guest</span>
+              } @else {
+                {{ user.email }}
+              }
             </p>
 
           </div>
@@ -750,7 +754,13 @@
                 </span>
               }
             </p>
-            <p class="text-xs text-base-content/40 truncate">{{ entry.user.email }}</p>
+            <p class="text-xs text-base-content/40 truncate">
+              @if (entry.user.isGuest || !entry.user.email) {
+                <span class="badge badge-ghost badge-xs">Guest</span>
+              } @else {
+                {{ entry.user.email }}
+              }
+            </p>
           </div>
 
           <!-- Share amount -->
