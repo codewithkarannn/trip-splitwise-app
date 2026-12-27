@@ -171,3 +171,8 @@ src/
 ## Live Demo
 
 [splitwise.karanvishwakarma.in](https://splitwise.karanvishwakarma.in)
+
+## Live Demo Walkthrough   
+https://github.com/user-attachments/assets/fefe260a-cbe3-4124-a869-6084d0cbbaed
+https://github.com/user-attachments/assets/db794adc-0fec-4739-8ad6-8be096964699
+                               
