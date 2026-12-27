@@ -47,3 +47,10 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Demo recording artifacts
+/demo/.venv
+/demo/.chrome-profile
+/demo/out
+/demo/*.webm
+/demo/*.mp4
